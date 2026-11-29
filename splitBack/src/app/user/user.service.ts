@@ -100,10 +100,23 @@ export class UserService {
     if (!me || !target || target.deletedAt) {
       throw new NotFoundException('Utente non trovato');
     }
-    await this.prisma.userBlock.createMany({
-      data: [{ blockerId: me.id, blockedId: target.id }],
-      skipDuplicates: true,
-    });
+    // Le richieste di entrare in un gruppo fra i due spariscono, in tutte e due
+    // le direzioni: chi blocca non vuole piu' riceverne, ne' lasciarne in
+    // sospeso una sua.
+    await this.prisma.$transaction([
+      this.prisma.userBlock.createMany({
+        data: [{ blockerId: me.id, blockedId: target.id }],
+        skipDuplicates: true,
+      }),
+      this.prisma.groupRequest.deleteMany({
+        where: {
+          OR: [
+            { userId: me.id, invitedById: target.id },
+            { userId: target.id, invitedById: me.id },
+          ],
+        },
+      }),
+    ]);
   }
 
   async unblock(userPublicId: string, targetPublicId: string) {

@@ -11,6 +11,7 @@ export type NotificationType =
   | 'EXPENSE_DELETED'
   | 'GROUP_ADDED'
   | 'GROUP_JOINED'
+  | 'GROUP_REQUEST'
   | 'SETTLEMENT_ADDED';
 
 // La spesa com'era, per EXPENSE_REMOVED / EXPENSE_DELETED: non si puo' piu' aprire.

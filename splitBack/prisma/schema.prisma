@@ -44,6 +44,8 @@ model User {
   blocks               UserBlock[]           @relation("Blocker")
   blockedBy            UserBlock[]           @relation("Blocked")
   pushDevices          PushDevice[]
+  groupRequests        GroupRequest[]        @relation("GroupRequestUser")
+  groupRequestsSent    GroupRequest[]        @relation("GroupRequestInvitedBy")
 }
 
 // Tabelle di Better Auth (login con codice via email). Gli id sono interi
@@ -167,6 +169,7 @@ model Group {
   createdDate   DateTime       @default(now())
   notifications Notification[]
   invites       GroupInvite[]
+  requests      GroupRequest[]
 }
 
 // Categorie delle spese. ownerId null = categoria preconfigurata di sistema,
@@ -221,6 +224,28 @@ model GroupInvite {
   members     UserOnGroup[]
 
   @@index([groupId])
+}
+
+// Richiesta di entrare in un gruppo (2026-11-29, doc/InvitiGruppo.md): un
+// membro sceglie una persona con la ricerca, e quella entra solo se accetta.
+// L'altro modo di entrare resta il link (GroupInvite). Chi e' invitato non e'
+// un membro: non conta per spese, saldi ne' contatti finche' non accetta, per
+// questo la richiesta ha una tabella sua e non un flag su UserOnGroup. La riga
+// sparisce quando viene accettata, rifiutata o annullata; non scade. Al massimo
+// una aperta per persona e gruppo.
+model GroupRequest {
+  id          Int      @id @default(autoincrement())
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId     Int
+  // Chi e' invitato.
+  user        User     @relation("GroupRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  invitedBy   User     @relation("GroupRequestInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  invitedById Int
+  createdDate DateTime @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
 }
 
 // Notifica per un utente (2026-10-25): un messaggio su qualcosa che un altro ha

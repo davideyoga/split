@@ -5,7 +5,7 @@
         {{ 'select-participant.close' | translate }}
       </ion-button>
     </ion-buttons>
-    <ion-title>{{ 'select-participant.title' | translate }}</ion-title>
+    <ion-title>{{ titleKey | translate }}</ion-title>
   </ion-toolbar>
 
   @if (allowGroups) {
@@ -97,7 +97,7 @@
     @if (!hasSearched && !isLoading) {
       <p class="ion-padding">
         <ion-note>
-          {{ (contacts.length > 0 ? 'select-participant.search-hint-contacts' : 'select-participant.search-hint') | translate }}
+          {{ (filteredContacts.length > 0 ? 'select-participant.search-hint-contacts' : 'select-participant.search-hint') | translate }}
         </ion-note>
       </p>
     }

@@ -46,6 +46,10 @@ export const USERS = {
   topesio: 'topesio@disney.test',
   pennino: 'pennino@disney.test',
   paperinik: 'paperinik@disney.test',
+  paperina: 'paperina@disney.test',
+  pico: 'pico@disney.test',
+  bumbum: 'bumbum@disney.test',
+  lupetto: 'lupetto@disney.test',
 } as const;
 
 export interface Session {

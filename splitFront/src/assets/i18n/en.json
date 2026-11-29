@@ -289,7 +289,6 @@
   "groups": {
     "title": "Groups",
     "new-group": "New group",
-    "your-groups": "Your groups",
     "create": "Create group",
     "name-label": "Group name",
     "name-placeholder": "e.g. Weekend trip",
@@ -322,7 +321,41 @@
     "leave": "Leave group",
     "leave-confirm": "Leave “{{group}}”?",
     "leave-message": "You won't see its expenses any more. The expenses you are in stay, and so do their balances.",
-    "left": "You left the group"
+    "left": "You left the group",
+    "segment-mine": "My groups",
+    "segment-requests": "Requests",
+    "add-members": "Add members",
+    "add-member-title": "Add member",
+    "pending": "Pending · invited by {{name}}",
+    "cancel-request": "Cancel the invitation to {{name}}",
+    "cancel-request-confirm": "Cancel the invitation to {{name}}?",
+    "cancel-request-message": "They won't be able to join with this invitation any more. You can invite them again whenever you like.",
+    "cancel-request-ok": "Cancel invitation",
+    "keep-request": "Keep",
+    "request-sent": "Invitation sent to {{name}}",
+    "request-already-sent": "{{name}} already has an invitation",
+    "request-cancelled": "Invitation cancelled",
+    "request-error": "Couldn't send the invitation, please try again",
+    "request-error-user": "This person can't be invited",
+    "request-error-member": "{{name}} is already in the group",
+    "cancel-request-error": "Couldn't cancel the invitation, please try again"
+  },
+  "group-requests": {
+    "title": "Group invitation",
+    "invited-by": "{{name}} invites you to",
+    "row": "Invited by {{name}} · {{members}}",
+    "hint": "If you accept you'll see all the group's expenses, past ones included, and the other members will be able to add you to their expenses.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "accepted": "You joined “{{group}}”",
+    "declined": "Invitation declined",
+    "gone-title": "This invitation is no longer here",
+    "gone": "It was cancelled, or you already answered it. If you need one, ask someone in the group to invite you again.",
+    "load-error": "Couldn't load the invitation, please try again",
+    "answer-error": "Couldn't answer the invitation, please try again",
+    "empty-title": "No requests",
+    "empty": "When someone invites you to a group, you'll find it here: you only join if you accept.",
+    "list-load-error": "Couldn't load the requests, please try again"
   },
   "session": {
     "expired": "Session expired, please log in again"
@@ -351,7 +384,8 @@
       "SETTLEMENT_ADDED_TO_ME": "{{actor}} recorded that they paid you {{amount}}",
       "SETTLEMENT_ADDED_FROM_ME": "{{actor}} recorded that you paid them {{amount}}",
       "unknown": "You have a new notification",
-      "GROUP_JOINED": "{{actor}} joined the group “{{group}}”"
+      "GROUP_JOINED": "{{actor}} joined the group “{{group}}”",
+      "GROUP_REQUEST": "{{actor}} invited you to the group “{{group}}”"
     }
   },
   "invite": {

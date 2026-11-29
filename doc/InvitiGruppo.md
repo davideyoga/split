@@ -1,6 +1,6 @@
 # Gruppi via link, niente amici, blocco
 
-Data: 2026-10-25, rivisto il 2026-11-07. Stato: **implementato** (2026-11-07): fasi A, B, C e D fatte; la D viene dal branch `registration`. Restano gli ospiti, estensione futura. Le decisioni dell'utente sono indicate come tali. Il resto è una proposta, adottata salvo diversa indicazione.
+Data: 2026-10-25, rivisto il 2026-11-07 e il 2026-11-29. Stato: **implementato** (2026-11-07): fasi A, B, C e D fatte; la D viene dal branch `registration`. Il 2026-11-29 si è aggiunta la **fase E, richieste di entrare in un gruppo** (vedi sotto). Restano gli ospiti, estensione futura. Le decisioni dell'utente sono indicate come tali. Il resto è una proposta, adottata salvo diversa indicazione.
 
 ## Perché
 
@@ -15,7 +15,7 @@ Il problema vero era uno solo: **essere messi in un gruppo da altri**. Il link d
 
 ## Decisioni dell'utente
 
-1. **Nei gruppi si entra solo con il link** (2026-11-07). Nessuno può aggiungere un'altra persona a un gruppo. Sostituisce la vecchia decisione "il link sostituisce la ricerca": la ricerca resta, ma solo per le spese.
+1. **Nei gruppi si entra solo con il link** (2026-11-07). Nessuno può aggiungere un'altra persona a un gruppo. Sostituisce la vecchia decisione "il link sostituisce la ricerca": la ricerca resta, ma solo per le spese. **Rivista il 2026-11-29 (fase E):** si entra col link **oppure accettando una richiesta** mandata da un membro con la ricerca. Resta vero che nessuno entra senza volerlo.
 2. **Niente amici né richieste da accettare** (2026-11-07), come Splitwise. Chi conosce il tuo nickname o la tua email ti aggiunge a una spesa, e tu ricevi la notifica. Gli amici del 2026-10-25 si tolgono.
 3. **"Blocca" ed "Esci dal gruppo"** (2026-11-07) servono contro gli abusi.
 4. Il link ha una **scadenza**: 1, 7 o 30 giorni, **7 di default**.
@@ -112,6 +112,33 @@ La fase D e' stata scritta due volte lo stesso giorno: una su `dev`, insieme all
 - ha `/welcome` con un campo nickname condiviso con il Profilo (`NicknameField`), e manda li' chi ha `needsName` dall'`authGuard`.
 
 Dal lavoro su `dev` sono rimasti: il rimando a `/welcome` della pagina `/join` (che non ha `authGuard`), il controllo `/\host` in `safeReturnUrl`, il messaggio "Troppe ricerche" e i test: e2e "registrazione dal link d'invito" (`invite.spec.ts`) e "il nome mandato al primo login" (`registration.spec.ts`), Jest su `safeReturnUrl` e `nicknameFromName`. Dettagli in CLAUDE.md, **Registration**, e in [Auth.md](Auth.md). Il login con Apple non e' ancora stato provato.
+
+### Fase E: richieste di entrare in un gruppo (fatta, 2026-11-29)
+
+**Perché.** Su Android un link toccato in un'altra app si apre nel browser e non nella PWA installata, finché non si attiva a mano "Apri per impostazione predefinita" (verificato su un Pixel 9a, dettagli in [PWA.md](PWA.md)). Per chi ha già un account il link è quindi scomodo. L'utente ha chiesto un secondo modo, con le notifiche: un membro invita, l'invitato accetta.
+
+**Decisioni dell'utente** (2026-11-29, i sette punti proposti, accettati tutti):
+
+1. **Il link resta**, accanto alla richiesta: la ricerca trova solo chi ha già un account, il link serve anche a chi deve registrarsi.
+2. **La richiesta ha una tabella sua** (`GroupRequest`), non un flag su `UserOnGroup`. Chi è invitato non è un membro: non entra nelle spese del gruppo, nei saldi né nei contatti finché non accetta. Il flag `pending` degli amici costringeva ogni lettura dei membri a escludere gli invitati.
+3. **Qualsiasi membro invita**, come per gli altri permessi del gruppo in alpha (TODO in `group.service.ts`).
+4. **I membri vedono gli inviti in attesa** nel segmento Membri ("In attesa · invito di X") e possono annullarli. Al massimo **una richiesta aperta per persona e gruppo**.
+5. **Rifiuto silenzioso:** chi ha invitato non riceve niente, la richiesta sparisce. Si può invitare di nuovo; contro chi insiste c'è "Blocca": chi ha bloccato chi invita riceve lo stesso `400` di un utente che non esiste.
+6. **Chi accetta** entra nel gruppo e gli altri membri ricevono il solito `GROUP_JOINED`.
+7. **Nessuna scadenza:** la richiesta resta finché viene accettata, rifiutata o annullata.
+
+**UI** (decisa dall'utente): nel segmento Membri, fra la lista e "Impostazioni gruppo", la riga **"Aggiungi membri"** apre la stessa ricerca della nuova spesa (solo persone). La notifica porta alla pagina **"Invito al gruppo"** (Accetta / Rifiuta). La tab Gruppi ha due segmenti, **"I miei gruppi"** (il primo) e **"Richieste"**, e una richiesta si apre nella stessa pagina della notifica.
+
+**Come è fatto:**
+
+- Modello `GroupRequest` (`groupId`, `userId` = invitato, `invitedById`, `createdDate`, `@@unique([groupId, userId])`, FK in cascata), migrazione `20261129120000_add_group_request`. La riga si cancella quando la richiesta è accettata, rifiutata o annullata: nessuna colonna di stato.
+- API (`splitBack/src/app/group-request/`, tutte con sessione; errori con un `code`):
+  - da membro: `GET /api/group/:publicId/requests` (inviti aperti), `POST /api/group/:publicId/requests` `{ userPublicId }` (idempotente: `created: false` se c'era già; `409 GROUP_REQUEST_ALREADY_MEMBER`, `400 GROUP_REQUEST_USER_NOT_FOUND` per sconosciuti, account cancellati e chi ha bloccato chi invita), `DELETE /api/group/:publicId/requests/:userPublicId` (`204`, idempotente);
+  - da invitato: `GET /api/group-request` (le proprie, la più recente prima), `GET /api/group-request/:groupPublicId` → `{ request | null, alreadyMember }` (sempre `200`, anche per un gruppo che non esiste: chi non è invitato non scopre niente), `POST …/accept` → `{ groupPublicId, joined }` (`404 GROUP_REQUEST_NOT_FOUND` senza richiesta), `POST …/decline` (`204`, idempotente).
+  - L'invitato vede del gruppo solo nome e numero di membri, come nell'anteprima del link.
+- Notifica **`GROUP_REQUEST`** all'invitato, anche come push (aggiunta a `PUSH_TYPES`); tocco → `/tabs/groups/requests/:groupPublicId`. La rotta porta il gruppo, non la richiesta: la stessa notifica, toccata dopo, dice "non c'è più" o "sei già nel gruppo".
+- Pulizia: entrare col link cancella la richiesta aperta per quel gruppo; **bloccare** cancella le richieste fra i due, in tutte e due le direzioni; la **cancellazione dell'account** cancella quelle ricevute e mandate.
+- Test: Playwright `group-request.spec.ts` (regole via API, push, "Aggiungi membri" con annullo, notifica → Accetta, segmento Richieste → Rifiuta), Jest su `push-text`.
 
 ## Il link
 

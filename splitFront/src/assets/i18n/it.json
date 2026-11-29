@@ -289,7 +289,6 @@
   "groups": {
     "title": "Gruppi",
     "new-group": "Nuovo gruppo",
-    "your-groups": "I tuoi gruppi",
     "create": "Crea gruppo",
     "name-label": "Nome del gruppo",
     "name-placeholder": "es. Viaggio del weekend",
@@ -322,7 +321,41 @@
     "leave": "Esci dal gruppo",
     "leave-confirm": "Uscire da “{{group}}”?",
     "leave-message": "Non ne vedrai più le spese. Le spese in cui sei restano, e con loro i saldi.",
-    "left": "Non fai più parte del gruppo"
+    "left": "Non fai più parte del gruppo",
+    "segment-mine": "I miei gruppi",
+    "segment-requests": "Richieste",
+    "add-members": "Aggiungi membri",
+    "add-member-title": "Aggiungi membro",
+    "pending": "In attesa · invito di {{name}}",
+    "cancel-request": "Annulla l'invito a {{name}}",
+    "cancel-request-confirm": "Annullare l'invito a {{name}}?",
+    "cancel-request-message": "Non potrà più entrare con questo invito. Potrai invitare di nuovo questa persona quando vuoi.",
+    "cancel-request-ok": "Annulla invito",
+    "keep-request": "Lascia",
+    "request-sent": "Invito mandato a {{name}}",
+    "request-already-sent": "C'è già un invito per {{name}}",
+    "request-cancelled": "Invito annullato",
+    "request-error": "Non è stato possibile mandare l'invito, riprova",
+    "request-error-user": "Questa persona non si può invitare",
+    "request-error-member": "{{name}} fa già parte del gruppo",
+    "cancel-request-error": "Non è stato possibile annullare l'invito, riprova"
+  },
+  "group-requests": {
+    "title": "Invito al gruppo",
+    "invited-by": "{{name}} ti invita in",
+    "row": "Ti ha invitato {{name}} · {{members}}",
+    "hint": "Se accetti vedrai tutte le spese del gruppo, anche quelle passate, e gli altri membri potranno aggiungerti alle loro spese.",
+    "accept": "Accetta",
+    "decline": "Rifiuta",
+    "accepted": "Ora fai parte di “{{group}}”",
+    "declined": "Invito rifiutato",
+    "gone-title": "Questo invito non c'è più",
+    "gone": "È stato annullato, oppure hai già risposto. Se ti serve, chiedi un nuovo invito a chi è nel gruppo.",
+    "load-error": "Impossibile caricare l'invito, riprova",
+    "answer-error": "Non è stato possibile rispondere all'invito, riprova",
+    "empty-title": "Nessuna richiesta",
+    "empty": "Quando qualcuno ti invita in un gruppo, lo trovi qui: entri solo se accetti.",
+    "list-load-error": "Impossibile caricare le richieste, riprova"
   },
   "session": {
     "expired": "Sessione scaduta, accedi di nuovo"
@@ -351,7 +384,8 @@
       "SETTLEMENT_ADDED_TO_ME": "{{actor}} ha registrato un rimborso di {{amount}} a tuo favore",
       "SETTLEMENT_ADDED_FROM_ME": "{{actor}} ha registrato un tuo rimborso di {{amount}}",
       "unknown": "Hai una nuova notifica",
-      "GROUP_JOINED": "{{actor}} ora fa parte del gruppo “{{group}}”"
+      "GROUP_JOINED": "{{actor}} ora fa parte del gruppo “{{group}}”",
+      "GROUP_REQUEST": "{{actor}} ti ha invitato nel gruppo “{{group}}”"
     }
   },
   "invite": {

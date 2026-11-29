@@ -50,7 +50,7 @@ export class AccountDeletionService {
         }
         const now = new Date();
 
-        // Esce dai gruppi, e i link che aveva creato smettono di valere.
+        // Esce dai gruppi, e i link e gli inviti che aveva creato smettono di valere.
         const memberships = await tx.userOnGroup.findMany({
           where: { userId: me.id },
           select: { groupId: true },
@@ -61,6 +61,10 @@ export class AccountDeletionService {
           data: { revokedAt: now },
         });
         await tx.userOnGroup.deleteMany({ where: { userId: me.id } });
+        // Le richieste ricevute e quelle mandate agli altri.
+        await tx.groupRequest.deleteMany({
+          where: { OR: [{ userId: me.id }, { invitedById: me.id }] },
+        });
 
         // Quello che serve solo a questa persona. Le righe di Verification
         // hanno l'email in chiaro nell'identificatore: `<tipo>-otp-<email>`.

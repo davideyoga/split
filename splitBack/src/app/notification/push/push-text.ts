@@ -21,6 +21,8 @@ export const PUSH_TYPES: readonly NotificationType[] = [
   'EXPENSE_ADDED',
   'SETTLEMENT_ADDED',
   'GROUP_JOINED',
+  // Aggiunto il 2026-11-29: aspetta una risposta, quindi vale un avviso.
+  'GROUP_REQUEST',
 ];
 
 // Il titolo: la frase e' tutta nel corpo. Se l'app cambia nome, va cambiato qui.
@@ -36,6 +38,7 @@ const TEXTS = {
     'notifications.type.SETTLEMENT_ADDED_TO_ME': '{{actor}} ha registrato un rimborso di {{amount}} a tuo favore',
     'notifications.type.SETTLEMENT_ADDED_FROM_ME': '{{actor}} ha registrato un tuo rimborso di {{amount}}',
     'notifications.type.GROUP_JOINED': '{{actor}} ora fa parte del gruppo “{{group}}”',
+    'notifications.type.GROUP_REQUEST': '{{actor}} ti ha invitato nel gruppo “{{group}}”',
   },
   en: {
     'notifications.someone': 'Someone',
@@ -46,6 +49,7 @@ const TEXTS = {
     'notifications.type.SETTLEMENT_ADDED_TO_ME': '{{actor}} recorded that they paid you {{amount}}',
     'notifications.type.SETTLEMENT_ADDED_FROM_ME': '{{actor}} recorded that you paid them {{amount}}',
     'notifications.type.GROUP_JOINED': '{{actor}} joined the group “{{group}}”',
+    'notifications.type.GROUP_REQUEST': '{{actor}} invited you to the group “{{group}}”',
   },
 } as const satisfies Record<PushLocale, Record<string, string>>;
 
@@ -142,6 +146,18 @@ export function pushMessage(
         title: PUSH_TITLE,
         body: fill(t['notifications.type.GROUP_JOINED'], { actor, group: group.name }),
         url: `/tabs/groups/${group.publicId}`,
+      };
+    }
+    case 'GROUP_REQUEST': {
+      const group = source.group;
+      if (!group) {
+        return null;
+      }
+      return {
+        title: PUSH_TITLE,
+        body: fill(t['notifications.type.GROUP_REQUEST'], { actor, group: group.name }),
+        // La pagina "Invito al gruppo", come dalla campanella.
+        url: `/tabs/groups/requests/${group.publicId}`,
       };
     }
     default:

@@ -1,0 +1,40 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/groups"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ 'group-requests.title' | translate }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  <div class="hero ion-text-center">
+    <div class="avatar large" aria-hidden="true"><ion-icon name="people-outline"></ion-icon></div>
+
+    @if (!loaded) {
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+      <p class="sr-only" role="status">{{ 'common.loading' | translate }}</p>
+    } @else if (loadError) {
+      <p>{{ 'group-requests.load-error' | translate }}</p>
+    } @else if (alreadyMember) {
+      <p>{{ 'join.already-member' | translate }}</p>
+      <ion-button expand="block" (click)="openGroup()">{{ 'join.open-group' | translate }}</ion-button>
+    } @else if (!request) {
+      <h1>{{ 'group-requests.gone-title' | translate }}</h1>
+      <p>{{ 'group-requests.gone' | translate }}</p>
+    } @else {
+      <p>{{ 'group-requests.invited-by' | translate: { name: (request.invitedBy.nickName | userName) } }}</p>
+      <h1>{{ request.group.name }}</h1>
+      <p>
+        <ion-note>{{ membersKey(request.memberCount) | translate: { count: request.memberCount } }}</ion-note>
+      </p>
+      <p class="hint"><ion-note>{{ 'group-requests.hint' | translate }}</ion-note></p>
+      <ion-button expand="block" [disabled]="answering" (click)="accept()">
+        {{ 'group-requests.accept' | translate }}
+      </ion-button>
+      <ion-button expand="block" fill="outline" [disabled]="answering" (click)="decline()">
+        {{ 'group-requests.decline' | translate }}
+      </ion-button>
+    }
+  </div>
+</ion-content>

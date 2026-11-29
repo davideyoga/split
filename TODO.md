@@ -8,7 +8,7 @@ Elenco centralizzato di tutti i TODO presenti nel codice. Ogni `TODO` aggiunto n
 
 ## Backend (`splitBack`)
 
-- [group.service.ts:26](splitBack/src/app/group/group.service.ts#L26) — permessi gruppo: oggi qualsiasi membro puo' rinominare il gruppo, creare o revocare il link d'invito e rimuovere membri. Prima della beta aggiungere `Group.createdById` (owner) e limitare le mutazioni all'owner.
+- [group.service.ts:26](splitBack/src/app/group/group.service.ts#L26) — permessi gruppo: oggi qualsiasi membro puo' rinominare il gruppo, creare o revocare il link d'invito, invitare persone (e annullarne gli inviti) e rimuovere membri. Prima della beta aggiungere `Group.createdById` (owner) e limitare le mutazioni all'owner.
 
 
 ## Funzionalita' da aggiungere Priorita' alta
@@ -74,5 +74,5 @@ Elenco centralizzato di tutti i TODO presenti nel codice. Ogni `TODO` aggiunto n
 
 ## Bug riscontrati durante l'alpha:
 - Tasto indietro con la modale "Nuova spesa" aperta (browser/PWA, riprodotto il 2026-11-08): se premo + e poi indietro, la modale non si chiude. Sotto cambia la pagina (la tab o il gruppo precedente, oppure `/login` se ero appena entrato) e il form resta sopra. Se l'app e' la prima voce della cronologia si esce dall'app: probabile origine della schermata vuota segnalata. Da provare anche sull'app nativa (Capacitor).
-- [group.service.ts:93](splitBack/src/app/group/group.service.ts#L93) — gruppo orfano: `removeMember` lascia uscire anche l'ultimo membro, e il gruppo resta nel DB senza che nessuno possa piu' accedervi.
+- [group.service.ts:94](splitBack/src/app/group/group.service.ts#L94) — gruppo orfano: `removeMember` lascia uscire anche l'ultimo membro, e il gruppo resta nel DB senza che nessuno possa piu' accedervi.
 - [group.service.ts:16](splitFront/src/app/services/group.service.ts#L16) — `getMyGroups` trasforma ogni errore in `[]`: se il caricamento fallisce si legge "nessun gruppo" invece di un errore.

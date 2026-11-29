@@ -66,6 +66,11 @@ export class SelectParticipantComponent implements OnInit {
   // false = solo persone (es. aggiunta membri a un gruppo): il segmento
   // "Gruppo" non viene mostrato.
   @Input() allowGroups = true;
+  // Il titolo della modale (chiave i18n): "Aggiungi membro" dal gruppo.
+  @Input() titleKey = 'select-participant.title';
+  // Chi non proporre fra i contatti: dal gruppo, i membri e chi e' gia'
+  // invitato. La ricerca esatta li trova lo stesso (il server risponde).
+  @Input() excludePublicIds: string[] = [];
 
   private userService = inject(UserService);
   private groupService = inject(GroupService);
@@ -98,14 +103,15 @@ export class SelectParticipantComponent implements OnInit {
   }
 
   // I contatti il cui nickname contiene il testo scritto (tutti, se e' vuoto),
-  // tranne chi e' gia' nel risultato della ricerca qui sopra.
+  // tranne chi e' gia' nel risultato della ricerca qui sopra e gli esclusi.
   get filteredContacts(): User[] {
     const q = this.searchQuery.trim().toLowerCase();
     const shown = this.hasSearched ? this.searchResults : [];
     return this.contacts.filter(
       (c) =>
         (!q || c.nickName.toLowerCase().includes(q)) &&
-        !shown.some((user) => user.publicId === c.publicId),
+        !shown.some((user) => user.publicId === c.publicId) &&
+        !this.excludePublicIds.includes(c.publicId),
     );
   }
 

@@ -24,7 +24,7 @@ type GroupWithMembers = Prisma.GroupGetPayload<{
 @Injectable()
 export class GroupService {
   // TODO before beta: qualsiasi membro puo' rinominare il gruppo, creare o
-  // revocare il link d'invito e rimuovere membri. Aggiungere Group.createdById (owner) e limitare le
+  // revocare il link d'invito, invitare persone e rimuovere membri. Aggiungere Group.createdById (owner) e limitare le
   // mutazioni all'owner.
   constructor(
     private prisma: PrismaService,
@@ -32,7 +32,8 @@ export class GroupService {
   ) {}
 
   // Il gruppo nasce col solo creatore: gli altri entrano col link d'invito
-  // (decisione dell'utente, 2026-11-07; vedi InviteService).
+  // (InviteService) o accettando una richiesta (GroupRequestService). Nessuno
+  // entra senza volerlo (decisione dell'utente, 2026-11-07).
   async create(creatorPublicId: string, dto: CreateGroupDto) {
     const creator = await this.prisma.user.findUnique({
       where: { publicId: creatorPublicId },
@@ -124,8 +125,8 @@ export class GroupService {
     return this.toResponse(updated);
   }
 
-  // Il gruppo e l'id interno del chiamante, solo se ne fa parte. Lo usa anche
-  // InviteService per i link d'invito.
+  // Il gruppo e l'id interno del chiamante, solo se ne fa parte. Lo usano anche
+  // InviteService (link d'invito) e GroupRequestService (richieste).
   async memberOf(userPublicId: string, groupPublicId: string) {
     const group = await this.assertMember(userPublicId, groupPublicId);
     const userId = group.usersOnGroup.find((link) => link.user.publicId === userPublicId)?.userId;

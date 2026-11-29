@@ -9,7 +9,7 @@ import { GroupService } from './group.service';
   imports: [AuthModule, NotificationModule],
   controllers: [GroupController],
   providers: [GroupService, PrismaService],
-  // InviteModule ne usa memberOf.
+  // InviteModule e GroupRequestModule ne usano memberOf.
   exports: [GroupService],
 })
 export class GroupModule {}

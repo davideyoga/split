@@ -51,6 +51,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/groups/group-list/group-list').then((m) => m.GroupList),
       },
+      // "Invito al gruppo" (2026-11-29): dalla notifica o dalla lista Richieste.
+      // Chi e' invitato non e' ancora membro, quindi non e' groups/:publicId.
+      {
+        path: 'groups/requests/:groupPublicId',
+        loadComponent: () =>
+          import('./pages/groups/group-request/group-request.page').then(
+            (m) => m.GroupRequestPage,
+          ),
+      },
       {
         path: 'groups/:publicId',
         loadComponent: () =>

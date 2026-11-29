@@ -43,10 +43,21 @@ Requisiti della sorgente, perché la stessa immagine vada bene per tutte le icon
 
 ## Installazione (istruzioni per i tester)
 
-- **Android (Chrome):** aprire il sito, poi scegliere "Installa app" nel banner o nel menu ⋮. L'app compare nel cassetto delle app.
+- **Android (Chrome):** aprire il sito, poi scegliere "Installa app" nel banner o nel menu ⋮. L'app compare nel cassetto delle app. **Poi, una volta per telefono, far aprire i link nell'app** (vedi sotto): Impostazioni → App → Mostra tutte le app → Split → Apri per impostazione predefinita → attivare "Apri link supportati" → Aggiungi link → spuntare `split-app-n4lk.onrender.com`. Se Split non compare tra le app, è stata aggiunta come collegamento e non installata: va rimossa e reinstallata da Chrome.
 - **iPhone (Safari):** Condividi → "Aggiungi alla schermata Home". Da altri browser iOS l'opzione può mancare. **Al primo avvio bisogna rifare il login:** su iOS l'app installata ha una memoria separata da Safari, e il token salvato in `localStorage` (`split_auth`) non viene condiviso. Su Android la memoria è quella di Chrome e la sessione resta.
 
 Login, CORS e `AUTH_TRUSTED_ORIGINS` non cambiano: la PWA gira sulla stessa origin del sito.
+
+### Link aperti nel browser invece che nell'app (Android)
+
+Verificato il 2026-11-29 su un Pixel 9a. Un link a Split toccato in un'altra app (per esempio il link d'invito `/join#<token>` arrivato su WhatsApp) si apre in Chrome, non nella PWA installata.
+
+- **Causa.** Installando la PWA, Chrome crea una WebAPK, un'app Android che registra i link del sito (`scope: "/"`, quindi tutti). Da Android 12 il sistema manda a un'app solo i link dei domini verificati; quelli non verificati vanno al browser predefinito. La WebAPK la firma Google, non noi, quindi non possiamo verificare il dominio per lei: il manifest non c'entra.
+- **Rimedio:** l'impostazione "Apri per impostazione predefinita" descritta sopra. Va fatta una volta per installazione (si perde se l'app viene disinstallata), non a ogni link.
+- **Senza l'impostazione il flusso funziona lo stesso.** Su Android la PWA e Chrome condividono la memoria, quindi anche il login. Chi entra in un gruppo dal link aperto in Chrome trova il gruppo aprendo l'app.
+- **Il menu ⋮ → "Apri in Split" di Chrome non funziona con gli inviti.** Appena caricata, `/join` sposta il token in `sessionStorage` (che è della scheda) e lo toglie dall'indirizzo, quindi l'app riceve `/join` senza token e non trova l'invito.
+- **Per provare con un secondo utente sullo stesso telefono** serve una scheda in incognito o un altro browser: link aperto nella PWA o in Chrome, l'utente è quello già collegato in Chrome.
+- **Soluzione definitiva: l'app Android nativa** (obiettivo store). Un'app nostra dichiara i link con `android:autoVerify="true"`, e il sito pubblica `/.well-known/assetlinks.json` con il suo package e l'impronta del certificato di firma. Android allora verifica il dominio da solo e i link aprono l'app senza nessuna impostazione. Su Render il file viene servito com'è, perché il rewrite `/*` → `/index.html` interviene solo sui percorsi che non esistono.
 
 ## Hosting (Render static site)
 

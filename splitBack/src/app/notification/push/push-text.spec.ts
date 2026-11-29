@@ -108,6 +108,19 @@ describe('pushMessage', () => {
     });
   });
 
+  it('GROUP_REQUEST: apre la pagina dell\'invito, non il gruppo (non ne fa ancora parte)', () => {
+    const group = { publicId: 'group-1', name: 'Lisbona' };
+    expect(pushMessage(source({ type: 'GROUP_REQUEST', group }), ME, 'it')).toEqual({
+      title: PUSH_TITLE,
+      body: 'Pippo ti ha invitato nel gruppo “Lisbona”',
+      url: '/tabs/groups/requests/group-1',
+    });
+    expect(pushMessage(source({ type: 'GROUP_REQUEST', group }), ME, 'en')?.body).toBe(
+      'Pippo invited you to the group “Lisbona”',
+    );
+    expect(pushMessage(source({ type: 'GROUP_REQUEST', group: null }), ME, 'it')).toBeNull();
+  });
+
   it('i tipi esclusi e le notifiche senza la loro spesa non diventano push', () => {
     expect(pushMessage(source({ type: 'EXPENSE_UPDATED', expense: dinner }), ME, 'it')).toBeNull();
     expect(pushMessage(source({ type: 'EXPENSE_DELETED', expense: dinner }), ME, 'it')).toBeNull();

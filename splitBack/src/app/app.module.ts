@@ -11,6 +11,7 @@ import { CategoryModule } from './category/category.module';
 import { SettlementModule } from './settlement/settlement.module';
 import { NotificationModule } from './notification/notification.module';
 import { InviteModule } from './invite/invite.module';
+import { GroupRequestModule } from './group-request/group-request.module';
 import { RateLimitInterceptor } from './rate-limit/rate-limit.interceptor';
 
 
@@ -25,6 +26,7 @@ import { RateLimitInterceptor } from './rate-limit/rate-limit.interceptor';
     SettlementModule,
     NotificationModule,
     InviteModule,
+    GroupRequestModule,
   ],
   controllers: [AppController],
   providers: [

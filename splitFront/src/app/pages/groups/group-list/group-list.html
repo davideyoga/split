@@ -6,50 +6,97 @@
       <app-profile-button></app-profile-button>
     </ion-buttons>
   </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [value]="segment" (ionChange)="onSegmentChange($event)">
+      <ion-segment-button value="mine">
+        <ion-label>{{ 'groups.segment-mine' | translate }}</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="requests">
+        <ion-label>
+          {{ 'groups.segment-requests' | translate }}
+          @if (requests.length > 0) {
+            <ion-badge color="danger">{{ requests.length }}</ion-badge>
+          }
+        </ion-label>
+      </ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
 </ion-header>
 
-<ion-content class="has-fab">
+<ion-content [class.has-fab]="segment === 'mine'">
   <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  @if (loadError) {
-    <p class="ion-padding-horizontal">{{ 'groups.load-error' | translate }}</p>
-  } @else if (!loaded) {
-    <app-loading-skeleton [rows]="4" [amounts]="false"></app-loading-skeleton>
-  } @else if (groups.length === 0) {
-    <!-- Empty state: titolo, frase e bottone verso l'azione. -->
-    <div class="ion-padding ion-text-center">
-      <h2>{{ 'groups.empty-title' | translate }}</h2>
-      <p>{{ 'groups.empty' | translate }}</p>
-      <ion-button (click)="openNewGroup()">{{ 'groups.empty-cta' | translate }}</ion-button>
-    </div>
-  } @else if (groups.length > 0) {
-    <ion-list-header>
-      <ion-label>{{ 'groups.your-groups' | translate }}</ion-label>
-    </ion-list-header>
-    <ion-list lines="none">
-      @for (group of groups; track group.publicId) {
-        <ion-item button [detail]="false" [routerLink]="['/tabs/groups', group.publicId]">
-          <div slot="start" class="avatar"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></div>
-          <ion-label class="ion-text-nowrap">
-            <h2>{{ group.name }}</h2>
-            <p>
-              {{ 'groups.members-count' | translate: { count: group.members.length } }}
-              @if (otherMembers(group); as others) {
-                · {{ others }}
-              }
-            </p>
-          </ion-label>
-          <ion-icon slot="end" name="chevron-forward" color="medium" aria-hidden="true"></ion-icon>
-        </ion-item>
-      }
-    </ion-list>
-  }
+  @if (segment === 'mine') {
+    @if (loadError) {
+      <p class="ion-padding-horizontal">{{ 'groups.load-error' | translate }}</p>
+    } @else if (!loaded) {
+      <app-loading-skeleton [rows]="4" [amounts]="false" [header]="false"></app-loading-skeleton>
+    } @else if (groups.length === 0) {
+      <!-- Empty state: titolo, frase e bottone verso l'azione. -->
+      <div class="ion-padding ion-text-center">
+        <h2>{{ 'groups.empty-title' | translate }}</h2>
+        <p>{{ 'groups.empty' | translate }}</p>
+        <ion-button (click)="openNewGroup()">{{ 'groups.empty-cta' | translate }}</ion-button>
+      </div>
+    } @else {
+      <ion-list lines="none">
+        @for (group of groups; track group.publicId) {
+          <ion-item button [detail]="false" [routerLink]="['/tabs/groups', group.publicId]">
+            <div slot="start" class="avatar"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></div>
+            <ion-label class="ion-text-nowrap">
+              <h2>{{ group.name }}</h2>
+              <p>
+                {{ 'groups.members-count' | translate: { count: group.members.length } }}
+                @if (otherMembers(group); as others) {
+                  · {{ others }}
+                }
+              </p>
+            </ion-label>
+            <ion-icon slot="end" name="chevron-forward" color="medium" aria-hidden="true"></ion-icon>
+          </ion-item>
+        }
+      </ion-list>
+    }
 
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button [attr.aria-label]="'groups.new-group' | translate" (click)="openNewGroup()">
-      <ion-icon name="add"></ion-icon>
-    </ion-fab-button>
-  </ion-fab>
+    <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+      <ion-fab-button [attr.aria-label]="'groups.new-group' | translate" (click)="openNewGroup()">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  } @else {
+    @if (requestsError) {
+      <p class="ion-padding-horizontal">{{ 'group-requests.list-load-error' | translate }}</p>
+    } @else if (!requestsLoaded) {
+      <app-loading-skeleton [rows]="2" [amounts]="false" [header]="false"></app-loading-skeleton>
+    } @else if (requests.length === 0) {
+      <div class="ion-padding ion-text-center">
+        <h2>{{ 'group-requests.empty-title' | translate }}</h2>
+        <p>{{ 'group-requests.empty' | translate }}</p>
+      </div>
+    } @else {
+      <ion-list lines="none">
+        @for (request of requests; track request.group.publicId) {
+          <ion-item button [detail]="false" [routerLink]="['/tabs/groups/requests', request.group.publicId]">
+            <div slot="start" class="avatar"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></div>
+            <ion-label class="ion-text-nowrap">
+              <h2>{{ request.group.name }}</h2>
+              <p>
+                {{
+                  'group-requests.row'
+                    | translate
+                      : {
+                          name: (request.invitedBy.nickName | userName),
+                          members: (membersKey(request.memberCount) | translate: { count: request.memberCount }),
+                        }
+                }}
+              </p>
+            </ion-label>
+            <ion-icon slot="end" name="chevron-forward" color="medium" aria-hidden="true"></ion-icon>
+          </ion-item>
+        }
+      </ion-list>
+    }
+  }
 </ion-content>

@@ -13,7 +13,7 @@ Data: 2026-11-12. Stato: **fase 1 fatta** (Web Push per browser e PWA). Android 
   - sul web servirebbe l'SDK di Firebase e un secondo service worker accanto a quello di Angular;
   - con un fornitore solo, una sua modifica ferma tutti i canali insieme (come lo spegnimento della vecchia API FCM nel 2024).
 - **Scartati anche:** OneSignal e simili (piano gratis e poi a pagamento, dati presso un terzo); ntfy, Gotify e UnifiedPush (ogni utente dovrebbe installare un'altra app, e UnifiedPush non esiste su iOS); Gorush (server in più da tenere acceso, senza togliere FCM e APNs).
-- **Tipi che diventano push:** `EXPENSE_ADDED`, `SETTLEMENT_ADDED`, `GROUP_JOINED`. Gli altri restano solo nella campanella. La lista è `PUSH_TYPES` in `push-text.ts`.
+- **Tipi che diventano push:** `EXPENSE_ADDED`, `SETTLEMENT_ADDED`, `GROUP_JOINED`, e dal 2026-11-29 `GROUP_REQUEST` (un invito in un gruppo, che aspetta una risposta). Gli altri restano solo nella campanella. La lista è `PUSH_TYPES` in `push-text.ts`.
 - **Lingua per dispositivo**, non per utente: la lingua dell'app è già per dispositivo (`split.lang` in localStorage). Per questo niente colonna `User.locale`, come invece prevedeva il vecchio TODO.
 
 ## Come funziona

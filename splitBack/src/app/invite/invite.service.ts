@@ -13,9 +13,10 @@ import {
 const USER_SELECT = { publicId: true, nickName: true } as const;
 
 /**
- * Link d'invito ai gruppi (2026-11-07, doc/InvitiGruppo.md): nei gruppi si
- * entra solo cosi'. Il gruppo si ricava sempre dal token, mai da un parametro
- * del client. Errori con un `code` (INVITE_*) che il frontend traduce.
+ * Link d'invito ai gruppi (2026-11-07, doc/InvitiGruppo.md): uno dei due modi
+ * di entrare in un gruppo, l'altro e' accettare una richiesta
+ * (GroupRequestService, 2026-11-29). Il gruppo si ricava sempre dal token, mai
+ * da un parametro del client. Errori con un `code` (INVITE_*) che il frontend traduce.
  */
 @Injectable()
 export class InviteService {
@@ -104,6 +105,8 @@ export class InviteService {
     }
 
     const joined = await this.prisma.$transaction(async (tx) => {
+      // Se era anche stato invitato dalla ricerca, la richiesta non serve piu'.
+      await tx.groupRequest.deleteMany({ where: { groupId: group.id, userId: user.id } });
       // skipDuplicates: due "Unisciti" quasi simultanei non fanno un 500.
       const { count } = await tx.userOnGroup.createMany({
         data: [{ groupId: group.id, userId: user.id, inviteId: invite.id }],

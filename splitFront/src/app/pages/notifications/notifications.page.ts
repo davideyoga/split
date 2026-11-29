@@ -21,6 +21,7 @@ import {
   createOutline,
   notificationsOutline,
   peopleOutline,
+  personAddOutline,
   receiptOutline,
   removeCircleOutline,
   swapHorizontalOutline,
@@ -100,6 +101,7 @@ export class NotificationsPage {
       'create-outline': createOutline,
       'notifications-outline': notificationsOutline,
       'people-outline': peopleOutline,
+      'person-add-outline': personAddOutline,
       'receipt-outline': receiptOutline,
       'remove-circle-outline': removeCircleOutline,
       'swap-horizontal-outline': swapHorizontalOutline,
@@ -194,6 +196,14 @@ function toRow(n: AppNotification, mePublicId: string): NotificationRow {
       row.key = `notifications.type.${n.type}`;
       row.group = n.group?.name ?? '';
       row.link = n.group ? ['/tabs/groups', n.group.publicId] : null;
+      break;
+    // Un invito: si apre la pagina "Invito al gruppo", che dice anche se e'
+    // gia' stato accettato, rifiutato o annullato.
+    case 'GROUP_REQUEST':
+      row.icon = 'person-add-outline';
+      row.key = 'notifications.type.GROUP_REQUEST';
+      row.group = n.group?.name ?? '';
+      row.link = n.group ? ['/tabs/groups/requests', n.group.publicId] : null;
       break;
     case 'SETTLEMENT_ADDED':
       if (n.settlement) {

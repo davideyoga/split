@@ -1,4 +1,9 @@
 {
+  "common": {
+    "loading": "Caricamento…",
+    "deleted-user": "Utente eliminato",
+    "rate-limited": "Troppe richieste: aspetta un minuto e riprova."
+  },
   "expense-form": {
     "title-new": "Nuova spesa",
     "cancel": "Annulla",
@@ -67,19 +72,25 @@
   "select-participant": {
     "title": "Seleziona partecipante",
     "close": "Chiudi",
-    "search-placeholder": "Cerca per nickname",
+    "search-placeholder": "Nickname o email",
+    "search": "Cerca",
+    "search-hint": "Scrivi il nickname esatto o l'email della persona, poi tocca Cerca.",
     "searching": "Ricerca in corso...",
-    "no-results": "Nessun utente trovato",
+    "no-results": "Nessun utente con questo nickname o email. Controlla che sia scritto esattamente.",
+    "search-error": "Ricerca non riuscita. Controlla la connessione e riprova.",
     "segment-person": "Persona",
     "segment-group": "Gruppo",
-    "no-groups": "Non fai ancora parte di nessun gruppo"
+    "no-groups": "Non fai ancora parte di nessun gruppo",
+    "search-hint-contacts": "Per aggiungere qualcun altro scrivi il nickname esatto o l'email e tocca Cerca.",
+    "contacts": "Persone con cui dividi le spese",
+    "rate-limited": "Troppe ricerche: aspetta qualche minuto e riprova."
   },
   "login": {
     "title": "Accedi",
     "email-label": "La tua email",
     "email-placeholder": "mario.rossi@email.com",
     "send-code": "Invia codice",
-    "code-sent": "Se {{email}} ha un account, gli abbiamo inviato un codice di 6 cifre. Può volerci un minuto: controlla anche lo spam.",
+    "code-sent": "Abbiamo inviato un codice di 6 cifre a {{email}}. Può volerci un minuto: controlla anche lo spam.",
     "code-label": "Codice",
     "submit": "Accedi",
     "resend-code": "Invia un nuovo codice",
@@ -89,7 +100,20 @@
     "code-expired": "Il codice è scaduto: richiedine uno nuovo",
     "too-many-attempts": "Troppi tentativi errati: richiedi un nuovo codice",
     "rate-limited": "Troppe richieste: attendi un minuto e riprova",
-    "generic-error": "Qualcosa è andato storto, riprova"
+    "generic-error": "Qualcosa è andato storto, riprova",
+    "intro": "Accedi o crea il tuo account: ti mandiamo un codice via email.",
+    "or": "oppure",
+    "continue-with-apple": "Continua con Apple",
+    "social-no-account": "Non esiste un account Split con questa email.",
+    "social-not-linked": "Questa email ha già un account: accedi una volta con il codice via email, poi potrai usare anche questo pulsante.",
+    "social-unavailable": "Il servizio di accesso non risponde, riprova"
+  },
+  "welcome": {
+    "title": "Il tuo nome",
+    "heading": "Come ti chiami?",
+    "text": "È il nome che vedono, e con cui ti cercano, le persone con cui dividi le spese. Puoi cambiarlo quando vuoi dal Profilo.",
+    "continue": "Continua",
+    "other-account": "Usa un altro account"
   },
   "activity": {
     "load-error": "Impossibile caricare le spese, riprova",
@@ -134,6 +158,24 @@
       "NICKNAME_DOUBLE_SEPARATOR": ". e - non possono stare uno accanto all'altro",
       "NICKNAME_TAKEN": "Questo nickname è già usato",
       "SAVE_ERROR": "Non è stato possibile salvare il nickname, riprova"
+    },
+    "blocked": "Persone bloccate",
+    "delete": {
+      "title": "Elimina account",
+      "intro-title": "Non si può annullare",
+      "intro": "Il tuo account viene eliminato subito e non si può recuperare.",
+      "balances-title": "Hai ancora dei saldi aperti",
+      "balances-owe": "Devi {{amount}}",
+      "balances-owed": "Ti devono {{amount}}",
+      "balances-hint": "Non spariscono: gli altri continueranno a vederli, con \"Utente eliminato\" al posto del tuo nome. Se vuoi, prima saldali dal tab Saldi.",
+      "balances-unknown": "Non siamo riusciti a controllare i tuoi saldi. Eventuali debiti aperti resteranno visibili agli altri, con \"Utente eliminato\" al posto del tuo nome.",
+      "removed-title": "Cosa viene cancellato",
+      "removed": "Email e nickname, le spese solo tue, le categorie che hai creato, le tue notifiche e le persone che hai bloccato. Esci anche da tutti i gruppi.",
+      "kept-title": "Cosa resta",
+      "kept": "Le spese e i rimborsi condivisi con altri, perché servono ai loro saldi. Mostreranno \"Utente eliminato\" al posto del tuo nome, e le descrizioni che hai scritto resteranno visibili agli altri partecipanti.",
+      "confirm": "Elimina definitivamente il mio account",
+      "done": "Il tuo account è stato eliminato",
+      "error": "Non è stato possibile eliminare l'account, riprova"
     }
   },
   "balances": {
@@ -251,7 +293,6 @@
     "create": "Crea gruppo",
     "name-label": "Nome del gruppo",
     "name-placeholder": "es. Viaggio del weekend",
-    "add-member": "Aggiungi membro",
     "rename": "Rinomina",
     "rename-success": "Nome del gruppo aggiornato",
     "members-count": "{{count}} membri",
@@ -262,7 +303,6 @@
     "rename-error": "Impossibile rinominare il gruppo, riprova",
     "member-error": "Impossibile aggiornare i membri, riprova",
     "balances-title": "Saldi del gruppo",
-    "expenses-loading": "Caricamento spese...",
     "expenses-load-error": "Impossibile caricare le spese del gruppo, riprova",
     "no-expenses": "Nessuna spesa in questo gruppo",
     "settings": "Impostazioni gruppo",
@@ -273,12 +313,16 @@
     "remove": "Rimuovi",
     "cancel": "Annulla",
     "remove-member-confirm": "Rimuovere {{name}} dal gruppo?",
-    "member-added": "Membro aggiunto",
     "member-removed": "Membro rimosso",
     "empty-title": "Nessun gruppo",
     "empty-cta": "Crea il primo gruppo",
     "created": "Gruppo creato",
-    "add-first-expense": "Aggiungi la prima spesa"
+    "add-first-expense": "Aggiungi la prima spesa",
+    "invite-after-create": "Creato il gruppo avrai un link per invitare gli altri.",
+    "leave": "Esci dal gruppo",
+    "leave-confirm": "Uscire da “{{group}}”?",
+    "leave-message": "Non ne vedrai più le spese. Le spese in cui sei restano, e con loro i saldi.",
+    "left": "Non fai più parte del gruppo"
   },
   "session": {
     "expired": "Sessione scaduta, accedi di nuovo"
@@ -288,5 +332,89 @@
     "unrecoverable": "Split deve ricaricarsi per continuare a funzionare",
     "reload": "Ricarica",
     "later": "Più tardi"
+  },
+  "notifications": {
+    "title": "Notifiche",
+    "bell": "Notifiche",
+    "bell-unread": "Notifiche, {{count}} da leggere",
+    "unread": "Nuova",
+    "someone": "Qualcuno",
+    "empty-title": "Nessuna notifica",
+    "empty": "Quando qualcuno ti aggiunge a una spesa o a un gruppo, o registra un rimborso con te, lo vedrai qui.",
+    "load-error": "Impossibile caricare le notifiche, riprova",
+    "type": {
+      "EXPENSE_ADDED": "{{actor}} ti ha aggiunto a “{{description}}” ({{amount}})",
+      "EXPENSE_UPDATED": "{{actor}} ha modificato “{{description}}” ({{amount}})",
+      "EXPENSE_REMOVED": "{{actor}} ti ha tolto da “{{description}}” ({{amount}})",
+      "EXPENSE_DELETED": "{{actor}} ha eliminato “{{description}}” ({{amount}})",
+      "GROUP_ADDED": "{{actor}} ti ha aggiunto al gruppo “{{group}}”",
+      "SETTLEMENT_ADDED_TO_ME": "{{actor}} ha registrato un rimborso di {{amount}} a tuo favore",
+      "SETTLEMENT_ADDED_FROM_ME": "{{actor}} ha registrato un tuo rimborso di {{amount}}",
+      "unknown": "Hai una nuova notifica",
+      "GROUP_JOINED": "{{actor}} ora fa parte del gruppo “{{group}}”"
+    }
+  },
+  "invite": {
+    "section": "Invita con un link",
+    "hint": "Chi ha il link può entrare nel gruppo e vederne tutte le spese. Mandalo solo alle persone che vuoi dentro.",
+    "expiry-label": "Scade dopo",
+    "expiry-1": "1 giorno",
+    "expiry-7": "7 giorni",
+    "expiry-30": "30 giorni",
+    "create": "Crea link",
+    "create-new": "Nuovo link",
+    "link-label": "Link d'invito",
+    "link-ready": "Manda questo link alle persone che vuoi nel gruppo. Funziona fino al {{date}}.",
+    "share": "Condividi",
+    "share-title": "Entra in “{{group}}” su Split",
+    "copy": "Copia link",
+    "copied": "Link copiato",
+    "copy-error": "Non è stato possibile copiare il link: selezionalo e copialo a mano",
+    "active": "C'è un link attivo fino al {{date}}. Per mandarlo di nuovo creane uno nuovo: il vecchio smette di funzionare.",
+    "revoke": "Revoca link",
+    "revoke-confirm": "Revocare il link?",
+    "revoke-message": "Chi ce l'ha non potrà più entrare. Chi è già nel gruppo resta.",
+    "revoked": "Link revocato",
+    "error": "Non è stato possibile aggiornare il link d'invito, riprova"
+  },
+  "join": {
+    "title": "Invito a un gruppo",
+    "invited-by": "{{name}} ti invita in",
+    "members-one": "1 membro",
+    "members-many": "{{count}} membri",
+    "expires": "link valido fino al {{date}}",
+    "join": "Unisciti al gruppo",
+    "joined": "Ora fai parte di “{{group}}”",
+    "already-member": "Sei già in questo gruppo.",
+    "open-group": "Apri il gruppo",
+    "login": "Accedi per entrare",
+    "login-hint": "Con la tua email: se non hai ancora un account, si crea adesso. Subito dopo tornerai qui.",
+    "error-title": "Questo invito non funziona",
+    "error-not-found": "Il link è incompleto o non è mai stato valido. Chiedine uno nuovo a chi te l'ha mandato.",
+    "error-expired": "Il link è scaduto. Chiedine uno nuovo a chi te l'ha mandato.",
+    "error-revoked": "Il link è stato revocato. Chiedine uno nuovo a chi te l'ha mandato.",
+    "error-generic": "Non è stato possibile aprire l'invito, riprova",
+    "go-home": "Vai a Split"
+  },
+  "block": {
+    "block-name": "Blocca {{name}}",
+    "explain": "Non potrà più aggiungerti a spese né trovarti con la ricerca. Le spese che avete già in comune restano.",
+    "blocked": "Hai bloccato {{name}}",
+    "error": "Non è stato possibile aggiornare le persone bloccate, riprova",
+    "title": "Persone bloccate",
+    "hint": "Chi è bloccato non può aggiungerti a spese, trovarti con la ricerca o mandarti notifiche.",
+    "empty": "Non hai bloccato nessuno",
+    "unblock": "Sblocca",
+    "unblock-name": "Sblocca {{name}}",
+    "unblocked": "Hai sbloccato {{name}}",
+    "close": "Chiudi"
+  },
+  "push": {
+    "toggle": "Notifiche su questo dispositivo",
+    "description": "Quando qualcuno ti aggiunge a una spesa, registra un rimborso con te o entra in un tuo gruppo",
+    "unsupported": "Questo browser non può ricevere notifiche",
+    "ios-install": "Su iPhone funzionano solo con Split nella schermata Home: tocca Condividi, poi “Aggiungi alla schermata Home”, e aprilo da lì",
+    "denied": "Le notifiche sono bloccate: consentile per questo sito nelle impostazioni del browser",
+    "error": "Non è stato possibile cambiare le notifiche, riprova"
   }
 }

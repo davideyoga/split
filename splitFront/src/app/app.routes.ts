@@ -1,10 +1,17 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './services/auth.guard';
+import { authGuard, welcomeGuard } from './services/auth.guard';
 
 export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
+  },
+  // Scelta del nickname dopo la registrazione: l'authGuard ci manda chi ha
+  // ancora quello provvisorio, conservando il returnUrl.
+  {
+    path: 'welcome',
+    loadComponent: () => import('./pages/welcome/welcome.page').then((m) => m.WelcomePage),
+    canActivate: [welcomeGuard],
   },
   {
     path: 'tabs',
@@ -81,6 +88,20 @@ export const routes: Routes = [
     path: 'profile',
     loadComponent: () => import('./pages/profile/profile.page').then((m) => m.ProfilePage),
     canActivate: [authGuard],
+  },
+  // Le notifiche, come il Profilo: fuori dalla shell, dalla campanella in alto
+  // a destra delle pagine principali.
+  {
+    path: 'notifications',
+    loadComponent: () =>
+      import('./pages/notifications/notifications.page').then((m) => m.NotificationsPage),
+    canActivate: [authGuard],
+  },
+  // Link d'invito a un gruppo, /join#<token> (2026-11-07): senza authGuard,
+  // perche' chi lo apre puo' non aver ancora fatto login.
+  {
+    path: 'join',
+    loadComponent: () => import('./pages/join/join.page').then((m) => m.JoinPage),
   },
   // Compatibilita' con i vecchi link / deep link. La nuova spesa non e' piu' una
   // rotta ma una modale (pages/expense-form), aperta dai FAB.

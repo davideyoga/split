@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CategoryService } from '../category/category.service';
+import { NotificationService } from '../notification/notification.service';
+import { ExpenseSnapshot } from '../notification/notification.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { blockersOf, newcomers } from '../user/blocks';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { ExpenseShareDto } from './dto/expense-share.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
@@ -42,11 +45,44 @@ const EXPENSE_ORDER = [
   { createdDate: 'desc' },
 ] satisfies Prisma.ExpenseOrderByWithRelationInput[];
 
+// Categoria preconfigurata delle spese di compensazione della divisione
+// intelligente (seed.ts; SMART_SPLIT_SLUG in splitFront models/category.model.ts).
+const SMART_SPLIT_SLUG = 'smart-split';
+
+// Le spese di compensazione si creano a gruppi di N senza descrizione: alla
+// creazione non notificano (sarebbe solo rumore), all'eliminazione si'.
+// Il batch ne crea al massimo 50 una per una: il timeout di default delle
+// transazioni interattive (5 s) sarebbe stretto con il DB in un'altra regione.
+const BATCH_TRANSACTION_TIMEOUT_MS = 20_000;
+
+type ExpenseWithResponse = Prisma.ExpenseGetPayload<{
+  include: typeof EXPENSE_INCLUDE;
+}>;
+
+// La spesa come la leggono modifica ed eliminazione (findEditable): uso
+// interno, non esce dall'API.
+const EDITABLE_INCLUDE = {
+  paidBy: { select: USER_SELECT },
+  category: { select: { publicId: true, slug: true } },
+  group: { select: { publicId: true, usersOnGroup: true } },
+  expenseContributions: {
+    select: { userId: true, share: true, user: { select: { publicId: true } } },
+  },
+} satisfies Prisma.ExpenseInclude;
+
+type EditableExpense = Prisma.ExpenseGetPayload<{
+  include: typeof EDITABLE_INCLUDE;
+}>;
+
+// Una quota prima di diventare riga: chi e quanto.
+type ShareRow = { userId: number; share: Prisma.Decimal | number };
+
 @Injectable()
 export class ExpenseService {
   constructor(
     private prisma: PrismaService,
     private categoryService: CategoryService,
+    private notificationService: NotificationService,
   ) {}
 
   async findMine(userPublicId: string) {
@@ -121,10 +157,12 @@ export class ExpenseService {
 
   async create(creatorPublicId: string, dto: CreateExpenseDto) {
     const creator = await this.findUser(creatorPublicId, 'Creatore non trovato');
+    const { data, contributorIds } = await this.buildCreateData(creator, dto);
 
-    return this.prisma.expense.create({
-      data: await this.buildCreateData(creator, dto),
-      include: EXPENSE_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      const expense = await tx.expense.create({ data, include: EXPENSE_INCLUDE });
+      await this.notifyCreated(tx, creator.id, expense, contributorIds);
+      return expense;
     });
   }
 
@@ -135,27 +173,36 @@ export class ExpenseService {
   async createMany(creatorPublicId: string, dtos: CreateExpenseDto[]) {
     const creator = await this.findUser(creatorPublicId, 'Creatore non trovato');
 
-    const datas: Prisma.ExpenseCreateInput[] = [];
+    const prepared: Awaited<ReturnType<ExpenseService['buildCreateData']>>[] = [];
     for (const dto of dtos) {
-      datas.push(await this.buildCreateData(creator, dto));
+      prepared.push(await this.buildCreateData(creator, dto));
     }
 
     return this.prisma.$transaction(
-      datas.map((data) =>
-        this.prisma.expense.create({ data, include: EXPENSE_INCLUDE }),
-      ),
+      async (tx) => {
+        const created: ExpenseWithResponse[] = [];
+        for (const { data, contributorIds } of prepared) {
+          const expense = await tx.expense.create({ data, include: EXPENSE_INCLUDE });
+          await this.notifyCreated(tx, creator.id, expense, contributorIds);
+          created.push(expense);
+        }
+        return created;
+      },
+      { timeout: BATCH_TRANSACTION_TIMEOUT_MS },
     );
   }
 
   // Validazioni di una nuova spesa e dati per Prisma (condivise da `create` e
-  // `createMany`).
+  // `createMany`), piu' gli id dei contributori per le notifiche: la risposta
+  // dell'API non li contiene.
   private async buildCreateData(
     creator: { id: number; publicId: string },
     dto: CreateExpenseDto,
-  ): Promise<Prisma.ExpenseCreateInput> {
+  ): Promise<{ data: Prisma.ExpenseCreateInput; contributorIds: number[] }> {
     const participantIds = await this.resolveParticipants(
       dto.participantPublicIds ?? [],
     );
+    await this.assertAddable(creator.id, newcomers(creator.id, participantIds, []));
 
     // Se la spesa è legata a un gruppo, i suoi membri diventano contributori.
     let groupId: number | null = null;
@@ -187,11 +234,11 @@ export class ExpenseService {
       dto.paidByPublicId ?? creator.publicId,
       contributorIds,
     );
-    const contributions = dto.shares
+    const rows = dto.shares
       ? await this.customContributions(dto.amount, contributorIds, dto.shares)
       : this.equalContributions(dto.amount, contributorIds);
 
-    return {
+    const data: Prisma.ExpenseCreateInput = {
       description: dto.description?.trim() ?? '',
       amount: dto.amount,
       // Omessa = default del DB (CURRENT_DATE). `createdDate` non si passa
@@ -201,8 +248,25 @@ export class ExpenseService {
       paidBy: { connect: { id: payerId } },
       ...(groupId ? { group: { connect: { id: groupId } } } : {}),
       ...(categoryId ? { category: { connect: { id: categoryId } } } : {}),
-      expenseContributions: { create: contributions },
+      expenseContributions: { create: this.contributionInputs(rows) },
     };
+    return { data, contributorIds };
+  }
+
+  private async notifyCreated(
+    tx: Prisma.TransactionClient,
+    actorId: number,
+    expense: ExpenseWithResponse,
+    contributorIds: number[],
+  ) {
+    if (expense.category?.slug === SMART_SPLIT_SLUG) {
+      return;
+    }
+    await this.notificationService.notify(tx, contributorIds, {
+      type: 'EXPENSE_ADDED',
+      actorId,
+      expenseId: expense.id,
+    });
   }
 
   // Modifica (PATCH parziale). Le ExpenseContribution vengono sempre
@@ -250,6 +314,12 @@ export class ExpenseService {
                 id !== expense.createdById &&
                 !currentGroupMemberIds.includes(id),
             );
+    // Solo chi entra adesso: una spesa in comune da prima di un blocco si
+    // modifica ancora.
+    await this.assertAddable(
+      user.id,
+      newcomers(user.id, participantIds, expense.expenseContributions.map((c) => c.userId)),
+    );
 
     const contributorIds = this.contributorIds(
       expense.createdById,
@@ -282,9 +352,9 @@ export class ExpenseService {
 
     // Quote: array = diseguali, null = eque. Omesse = restano quelle attuali
     // finche' valgono (stesso importo, stessi contributori), altrimenti eque.
-    let contributions: Prisma.ExpenseContributionCreateWithoutExpenseInput[];
+    let rows: ShareRow[];
     if (dto.shares) {
-      contributions = await this.customContributions(
+      rows = await this.customContributions(
         amount,
         contributorIds,
         dto.shares,
@@ -297,36 +367,109 @@ export class ExpenseService {
         expense.expenseContributions.map((c) => c.userId),
       )
     ) {
-      contributions = expense.expenseContributions.map((c) => ({
+      rows = expense.expenseContributions.map((c) => ({
+        userId: c.userId,
         share: c.share,
-        user: { connect: { id: c.userId } },
       }));
     } else {
-      contributions = this.equalContributions(amount, contributorIds);
+      rows = this.equalContributions(amount, contributorIds);
     }
 
-    // Nested write: Prisma la esegue in un'unica transazione.
-    return this.prisma.expense.update({
-      where: { id: expense.id },
-      data: {
-        description:
-          dto.description !== undefined
-            ? dto.description.trim()
-            : expense.description,
-        amount,
-        ...(dto.date ? { date: toDay(dto.date) } : {}),
-        paidBy: { connect: { id: payerId } },
-        group: groupId ? { connect: { id: groupId } } : { disconnect: true },
-        category: categoryId
-          ? { connect: { id: categoryId } }
-          : { disconnect: true },
-        expenseContributions: {
-          deleteMany: {},
-          create: contributions,
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.expense.update({
+        where: { id: expense.id },
+        data: {
+          description:
+            dto.description !== undefined
+              ? dto.description.trim()
+              : expense.description,
+          amount,
+          ...(dto.date ? { date: toDay(dto.date) } : {}),
+          paidBy: { connect: { id: payerId } },
+          group: groupId ? { connect: { id: groupId } } : { disconnect: true },
+          category: categoryId
+            ? { connect: { id: categoryId } }
+            : { disconnect: true },
+          expenseContributions: {
+            deleteMany: {},
+            create: this.contributionInputs(rows),
+          },
         },
-      },
-      include: EXPENSE_INCLUDE,
+        include: EXPENSE_INCLUDE,
+      });
+      await this.notifyUpdated(tx, user.id, expense, updated, contributorIds);
+      return updated;
     });
+  }
+
+  /**
+   * Notifiche di una modifica, per differenza fra prima e dopo:
+   * - chi entra nella spesa: EXPENSE_ADDED (anche chi arriva perche' e'
+   *   entrato nel gruppo dopo la creazione, che prima cambiava le quote senza
+   *   che nessuno lo sapesse);
+   * - chi resta: EXPENSE_UPDATED, solo se e' cambiato qualcosa che vede (un
+   *   PATCH identico, come quello di una form salvata senza toccare niente,
+   *   non notifica);
+   * - chi esce: perde le notifiche su questa spesa e riceve EXPENSE_REMOVED
+   *   con la spesa com'era, perche' non puo' piu' aprirla.
+   */
+  private async notifyUpdated(
+    tx: Prisma.TransactionClient,
+    actorId: number,
+    before: EditableExpense,
+    after: ExpenseWithResponse,
+    contributorIds: number[],
+  ) {
+    const beforeIds = before.expenseContributions.map((c) => c.userId);
+    const added = contributorIds.filter((id) => !beforeIds.includes(id));
+    const kept = contributorIds.filter((id) => beforeIds.includes(id));
+    const removed = beforeIds.filter((id) => !contributorIds.includes(id));
+
+    await this.notificationService.notify(tx, added, {
+      type: 'EXPENSE_ADDED',
+      actorId,
+      expenseId: after.id,
+    });
+
+    if (this.visiblyChanged(before, after)) {
+      await this.notificationService.notify(tx, kept, {
+        type: 'EXPENSE_UPDATED',
+        actorId,
+        expenseId: after.id,
+      });
+    }
+
+    await this.notificationService.forgetExpense(tx, removed, after.id);
+    await this.notificationService.notify(tx, removed, {
+      type: 'EXPENSE_REMOVED',
+      actorId,
+      params: snapshot(before),
+    });
+  }
+
+  // Qualcosa che chi resta nella spesa vede: i campi mostrati nel dettaglio o
+  // la quota di qualcuno che c'era gia'.
+  private visiblyChanged(before: EditableExpense, after: ExpenseWithResponse) {
+    const shareBefore = new Map(
+      before.expenseContributions.map((c) => [
+        c.user.publicId,
+        toCents(c.share.toNumber()),
+      ]),
+    );
+    const shareChanged = after.expenseContributions.some((c) => {
+      const previous = shareBefore.get(c.user.publicId);
+      return previous !== undefined && previous !== toCents(c.share.toNumber());
+    });
+
+    return (
+      shareChanged ||
+      after.description !== before.description ||
+      toCents(after.amount.toNumber()) !== toCents(before.amount.toNumber()) ||
+      after.date.getTime() !== before.date.getTime() ||
+      after.paidById !== before.paidById ||
+      after.groupId !== before.groupId ||
+      after.categoryId !== before.categoryId
+    );
   }
 
   // Eliminazione definitiva (hard delete): la spesa e le sue quote spariscono
@@ -335,12 +478,21 @@ export class ExpenseService {
     const user = await this.findUser(userPublicId);
     const expense = await this.findEditable(user.id, expensePublicId);
 
-    await this.prisma.$transaction([
-      this.prisma.expenseContribution.deleteMany({
+    // EXPENSE_DELETED non punta alla spesa (porta l'istantanea), quindi
+    // resta; il cascade cancella invece le notifiche vecchie su questa spesa.
+    // Anche le spese della divisione intelligente notificano: eliminarne una
+    // sposta i netti dei membri.
+    await this.prisma.$transaction(async (tx) => {
+      await this.notificationService.notify(
+        tx,
+        expense.expenseContributions.map((c) => c.userId),
+        { type: 'EXPENSE_DELETED', actorId: user.id, params: snapshot(expense) },
+      );
+      await tx.expenseContribution.deleteMany({
         where: { expenseId: expense.id },
-      }),
-      this.prisma.expense.delete({ where: { id: expense.id } }),
-    ]);
+      });
+      await tx.expense.delete({ where: { id: expense.id } });
+    });
   }
 
   private async findUser(publicId: string, notFoundMessage = 'Utente non trovato') {
@@ -354,15 +506,13 @@ export class ExpenseService {
   // Permesso di modifica/eliminazione — decisione di prodotto (2026-09-25):
   // qualsiasi contributore della spesa, non solo il creatore. Un membro del
   // gruppo senza quota la vede ma non la tocca.
-  private async findEditable(userId: number, expensePublicId: string) {
+  private async findEditable(
+    userId: number,
+    expensePublicId: string,
+  ): Promise<EditableExpense> {
     const expense = await this.prisma.expense.findUnique({
       where: { publicId: expensePublicId },
-      include: {
-        paidBy: { select: USER_SELECT },
-        category: { select: { publicId: true } },
-        group: { select: { publicId: true, usersOnGroup: true } },
-        expenseContributions: { select: { userId: true, share: true } },
-      },
+      include: EDITABLE_INCLUDE,
     });
     if (!expense) {
       throw new NotFoundException('Spesa non trovata');
@@ -373,6 +523,18 @@ export class ExpenseService {
       );
     }
     return expense;
+  }
+
+  // Chi ha bloccato chi agisce non si puo' mettere in una spesa: stesso
+  // errore di un utente che non esiste, cosi' chi e' bloccato non lo sa. Un
+  // account cancellato resta nelle spese in cui era gia', ma non entra in altre.
+  private async assertAddable(actorId: number, participantIds: number[]) {
+    const deleted = await this.prisma.user.count({
+      where: { id: { in: participantIds }, deletedAt: { not: null } },
+    });
+    if (deleted > 0 || (await blockersOf(this.prisma, actorId, participantIds)).size > 0) {
+      throw new BadRequestException('Uno o più partecipanti non esistono');
+    }
   }
 
   private async resolveParticipants(publicIds: string[]) {
@@ -440,9 +602,9 @@ export class ExpenseService {
     const total = toCents(amount);
     const base = Math.floor(total / contributorIds.length);
     const remainder = total - base * contributorIds.length;
-    return contributorIds.map((userId, index) => ({
+    return contributorIds.map((userId, index): ShareRow => ({
+      userId,
       share: (base + (index < remainder ? 1 : 0)) / 100,
-      user: { connect: { id: userId } },
     }));
   }
 
@@ -480,9 +642,18 @@ export class ExpenseService {
       );
     }
 
-    return shares.map((s, index) => ({
+    return shares.map((s, index): ShareRow => ({
+      userId: shareIds[index] as number,
       share: toCents(s.share) / 100,
-      user: { connect: { id: shareIds[index] as number } },
+    }));
+  }
+
+  private contributionInputs(
+    rows: ShareRow[],
+  ): Prisma.ExpenseContributionCreateWithoutExpenseInput[] {
+    return rows.map(({ userId, share }) => ({
+      share,
+      user: { connect: { id: userId } },
     }));
   }
 
@@ -502,4 +673,14 @@ function toDay(value: string) {
 // Importi in centesimi interi: confronti e somme senza errori di virgola mobile.
 function toCents(value: number) {
   return Math.round(value * 100);
+}
+
+// La spesa com'era, per chi non potra' piu' aprirla (eliminata, o tolto).
+function snapshot(expense: EditableExpense): ExpenseSnapshot {
+  return {
+    description: expense.description,
+    amount: expense.amount.toString(),
+    currency: expense.currency,
+    categorySlug: expense.category?.slug ?? null,
+  };
 }

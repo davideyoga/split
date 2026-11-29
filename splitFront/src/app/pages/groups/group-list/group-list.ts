@@ -17,14 +17,18 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
+  NavController,
 } from '@ionic/angular/standalone';
 import { TranslatePipe } from '@ngx-translate/core';
 import { addIcons } from 'ionicons';
 import { add, chevronForward, peopleOutline } from 'ionicons/icons';
 
+import { LoadingSkeletonComponent } from '../../../components/loading-skeleton/loading-skeleton.component';
+import { NotificationBellComponent } from '../../../components/notification-bell/notification-bell.component';
 import { ProfileButtonComponent } from '../../../components/profile-button/profile-button.component';
 import { Group } from '../../../models/group.model';
 import { AuthService } from '../../../services/auth.service';
+import { NotificationService } from '../../../services/notification.service';
 import { GroupService } from '../../../services/group.service';
 import { NewGroupModal } from '../new-group/new-group.modal';
 
@@ -37,6 +41,8 @@ import { NewGroupModal } from '../new-group/new-group.modal';
   imports: [
     RouterLink,
     TranslatePipe,
+    LoadingSkeletonComponent,
+    NotificationBellComponent,
     ProfileButtonComponent,
     IonButton,
     IonButtons,
@@ -57,8 +63,10 @@ import { NewGroupModal } from '../new-group/new-group.modal';
 })
 export class GroupList {
   private modalCtrl = inject(ModalController);
+  private navCtrl = inject(NavController);
   private groupService = inject(GroupService);
   private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
 
   groups: Group[] = [];
   loadError = false;
@@ -82,6 +90,7 @@ export class GroupList {
   // altrove (es. togliendo se stessi da group-settings, che torna qui).
   ionViewWillEnter() {
     this.loadGroups();
+    this.notificationService.refreshCount();
   }
 
   loadGroups(onDone?: () => void) {
@@ -107,9 +116,13 @@ export class GroupList {
     const modal = await this.modalCtrl.create({ component: NewGroupModal });
     await modal.present();
 
-    const { role } = await modal.onWillDismiss();
-    if (role === 'created') {
-      this.loadGroups();
+    // Appena creato il gruppo ha solo te: si apre sui Membri, dove c'e' il
+    // link d'invito.
+    const { data, role } = await modal.onWillDismiss<Group>();
+    if (role === 'created' && data) {
+      this.navCtrl.navigateForward(['/tabs/groups', data.publicId], {
+        queryParams: { segment: 'members' },
+      });
     }
   }
 }

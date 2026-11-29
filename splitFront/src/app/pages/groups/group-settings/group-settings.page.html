@@ -11,7 +11,7 @@
   @if (loadError) {
     <p class="ion-padding">{{ 'groups.load-error' | translate }}</p>
   } @else if (group) {
-    <!-- RINOMINA -->
+    <!-- RINOMINA. maxlength: stesso tetto del backend (splitBack/src/app/limits.ts) -->
     <form class="ion-padding" [formGroup]="nameForm" (ngSubmit)="rename()">
       <ion-input
         fill="outline"
@@ -19,6 +19,7 @@
         labelPlacement="floating"
         type="text"
         formControlName="name"
+        [maxlength]="60"
       ></ion-input>
       <div class="ion-padding-top ion-text-end">
         <ion-button
@@ -67,10 +68,11 @@
       }
     </ion-list>
 
-    <div class="ion-padding ion-text-center">
-      <ion-button fill="outline" (click)="openMemberModal()">
-        <ion-icon slot="start" name="person-add-outline"></ion-icon>
-        {{ 'groups.add-member' | translate }}
+    <!-- Esci dal gruppo (2026-11-07): le spese in cui sei restano tue. -->
+    <div class="ion-padding">
+      <ion-button expand="block" fill="outline" color="danger" (click)="confirmLeave()">
+        <ion-icon slot="start" name="exit-outline"></ion-icon>
+        {{ 'groups.leave' | translate }}
       </ion-button>
     </div>
   }

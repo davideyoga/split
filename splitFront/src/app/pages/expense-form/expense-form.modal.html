@@ -39,13 +39,14 @@
     }
 
     <ion-list>
-      <!-- DESCRIZIONE -->
+      <!-- DESCRIZIONE. maxlength: stesso tetto del backend (splitBack/src/app/limits.ts) -->
       <ion-item>
         <ion-input
           label="{{ 'expense-form.description-label' | translate }}"
           labelPlacement="floating"
           type="text"
           formControlName="description"
+          [maxlength]="300"
           placeholder="{{ 'expense-form.description-placeholder' | translate }}"
         ></ion-input>
       </ion-item>
@@ -84,7 +85,7 @@
             }
             @for (participant of participants; track participant.publicId) {
               <ion-chip color="medium">
-                <ion-label>{{ participant.nickName }}</ion-label>
+                <ion-label>{{ participant.nickName | userName }}</ion-label>
                 <ion-icon name="close" (click)="removeParticipant(participant)"></ion-icon>
               </ion-chip>
             }
@@ -106,7 +107,7 @@
           >
             @for (candidate of payerCandidates; track candidate.publicId) {
               <ion-select-option [value]="candidate.publicId">
-                {{ candidate.nickName }}
+                {{ candidate.nickName | userName }}
                 @if (candidate.publicId === mePublicId) {
                   ({{ 'expense-form.you' | translate }})
                 }
@@ -193,6 +194,7 @@
             fill="outline"
             type="text"
             [(ngModel)]="newCategoryName"
+            [maxlength]="40"
             [ngModelOptions]="{ standalone: true }"
             placeholder="{{ 'categories.name-placeholder' | translate }}"
             (keyup.enter)="createCategory()"

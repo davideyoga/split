@@ -1,13 +1,12 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { NotificationService } from '../notification/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGroupDto } from './dto/create-group.dto';
-import { GroupMembersDto } from './dto/group-members.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
 
 // Ogni risposta espone i membri come utenti "leggeri" (publicId + nickName),
@@ -24,11 +23,16 @@ type GroupWithMembers = Prisma.GroupGetPayload<{
 
 @Injectable()
 export class GroupService {
-  // TODO before beta: qualsiasi membro puo' rinominare il gruppo e aggiungere/
-  // rimuovere membri. Aggiungere Group.createdById (owner) e limitare le
+  // TODO before beta: qualsiasi membro puo' rinominare il gruppo, creare o
+  // revocare il link d'invito e rimuovere membri. Aggiungere Group.createdById (owner) e limitare le
   // mutazioni all'owner.
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationService: NotificationService,
+  ) {}
 
+  // Il gruppo nasce col solo creatore: gli altri entrano col link d'invito
+  // (decisione dell'utente, 2026-11-07; vedi InviteService).
   async create(creatorPublicId: string, dto: CreateGroupDto) {
     const creator = await this.prisma.user.findUnique({
       where: { publicId: creatorPublicId },
@@ -37,19 +41,10 @@ export class GroupService {
       throw new NotFoundException('Creatore non trovato');
     }
 
-    const members = await this.resolveMembers(dto.memberPublicIds);
-
-    // Il creatore fa sempre parte del gruppo, anche se non elencato nei membri.
-    const memberIds = [...new Set([creator.id, ...members.map((m) => m.id)])];
-
     const group = await this.prisma.group.create({
       data: {
         name: dto.name,
-        usersOnGroup: {
-          create: memberIds.map((userId) => ({
-            user: { connect: { id: userId } },
-          })),
-        },
+        usersOnGroup: { create: [{ user: { connect: { id: creator.id } } }] },
       },
       include: MEMBERS_INCLUDE,
     });
@@ -95,26 +90,6 @@ export class GroupService {
     return this.toResponse(updated);
   }
 
-  async addMembers(
-    userPublicId: string,
-    groupPublicId: string,
-    dto: GroupMembersDto,
-  ) {
-    const group = await this.assertMember(userPublicId, groupPublicId);
-    const members = await this.resolveMembers(dto.memberPublicIds);
-
-    // Idempotente grazie a @@unique([groupId, userId]) su UserOnGroup.
-    await this.prisma.userOnGroup.createMany({
-      data: members.map((member) => ({
-        groupId: group.id,
-        userId: member.id,
-      })),
-      skipDuplicates: true,
-    });
-
-    return this.findOne(userPublicId, groupPublicId);
-  }
-
   async removeMember(
     userPublicId: string,
     groupPublicId: string,
@@ -129,9 +104,14 @@ export class GroupService {
       throw new NotFoundException('Utente non trovato');
     }
 
-    // Non tocca le ExpenseContribution storiche: le spese passate restano intatte.
-    await this.prisma.userOnGroup.deleteMany({
-      where: { groupId: group.id, userId: target.id },
+    // Non tocca le ExpenseContribution storiche: le spese passate restano
+    // intatte. Le notifiche su questo gruppo invece spariscono: chi esce non
+    // lo puo' piu' aprire.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userOnGroup.deleteMany({
+        where: { groupId: group.id, userId: target.id },
+      });
+      await this.notificationService.forgetGroup(tx, target.id, group.id);
     });
 
     // Ricarica per id, senza ripassare da assertMember (come faceva findOne):
@@ -144,16 +124,15 @@ export class GroupService {
     return this.toResponse(updated);
   }
 
-  // Carica gli utenti dai publicId e verifica che esistano tutti.
-  private async resolveMembers(memberPublicIds: string[]) {
-    const uniqueIds = [...new Set(memberPublicIds)];
-    const members = await this.prisma.user.findMany({
-      where: { publicId: { in: uniqueIds } },
-    });
-    if (members.length !== uniqueIds.length) {
-      throw new BadRequestException('Uno o più membri non esistono');
+  // Il gruppo e l'id interno del chiamante, solo se ne fa parte. Lo usa anche
+  // InviteService per i link d'invito.
+  async memberOf(userPublicId: string, groupPublicId: string) {
+    const group = await this.assertMember(userPublicId, groupPublicId);
+    const userId = group.usersOnGroup.find((link) => link.user.publicId === userPublicId)?.userId;
+    if (userId === undefined) {
+      throw new ForbiddenException('Non fai parte di questo gruppo');
     }
-    return members;
+    return { group, userId };
   }
 
   // Ritorna il gruppo (con membri) solo se il chiamante ne fa parte.

@@ -102,8 +102,14 @@ authorization test.
 - No response may contain a full `User` (email, internal `id`, auth fields):
   expense responses go through `USER_SELECT` = `{ publicId, nickName }`.
   Check every endpoint, including error bodies and Better Auth's own routes.
-- `GET /api/user?q=` : what does it return, to whom, and can it enumerate all
-  users (e.g. `q=a`, `q=%`, `q=_`)?
+- `GET /api/user?q=` : exact match only since 2026-10-25 (nickname without
+  case, or email). Check that partial and wildcard queries (`q=a`, `q=%`,
+  `q=_`, `q=%@%`) return nothing, and that the response never contains the
+  caller or an email. Probing emails one at a time is an accepted alpha risk.
+- `GET /api/user/contacts` (2026-11-07): only people who share an expense or a
+  group with the caller, never the caller, never an email. Being added to an
+  expense needs no consent (Splitwise model, friends removed 2026-11-07):
+  that is a product decision, not a finding.
 
 **Better Auth / login**
 - OTP brute force: 5 wrong attempts must burn the code; check whether
@@ -136,8 +142,10 @@ authorization test.
 - What sits in `localStorage` (`split_auth`) and whether anything else leaks.
 
 **Infrastructure / config**
-- `app.enableCors()` in `splitBack/src/main.ts` is wide open (there is a TODO
-  for it): assess the impact given Bearer-only auth.
+- CORS in `splitBack/src/main.ts` is restricted to `AUTH_TRUSTED_ORIGINS`
+  (since 2026-10-11, same list as Better Auth's `trustedOrigins`): check that
+  a foreign `Origin` gets no `Access-Control-Allow-Origin`, and that no
+  `credentials: true` has crept in.
 - Security headers on the API (helmet or equivalent is absent?).
 - Secrets committed in the working tree (`git grep` for keys/passwords;
   history before `46a7c9f` contains **already rotated** values — don't report

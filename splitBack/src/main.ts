@@ -13,15 +13,17 @@ import { NestFactory } from '@nestjs/core';
 import type { Express } from 'express';
 import { toNodeHandler } from 'better-auth/node';
 import { AppModule } from './app/app.module';
-import { BETTER_AUTH, CLIENT_IP_HEADER, type Auth } from './app/auth/auth.factory';
+import { BETTER_AUTH, CLIENT_IP_HEADER, trustedOrigins, trustedProxies, type Auth } from './app/auth/auth.factory';
+import { clientIpChain } from './app/auth/client-ip';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // AGGIUNGI QUESTA RIGA:
-  app.enableCors();
-  // (Opzionale) Se vuoi configurarlo meglio in futuro:
-  // app.enableCors({ origin: 'http://localhost:4200' }); //TODO
+  // CORS solo per le origini del frontend, le stesse di cui Better Auth si fida
+  // per il login (AUTH_TRUSTED_ORIGINS): un sito qualsiasi non puo' leggere le
+  // risposte dell'API dal browser di un utente. Senza `credentials`: la
+  // sessione viaggia come Bearer, mai come cookie.
+  app.enableCors({ origin: trustedOrigins() });
 
   // Rotte di login di Better Auth (/api/auth/*). Registrate direttamente su
   // Express qui, cioe' dopo CORS ma prima del body parser che Nest aggiunge in
@@ -29,14 +31,16 @@ async function bootstrap() {
   // - Better Auth riceve una Request web senza l'indirizzo del socket, quindi
   //   l'IP del client (per il rate limit per IP) gli arriva in
   //   CLIENT_IP_HEADER, sempre sovrascritto qui: un valore mandato dal client
-  //   non conta.
+  //   non conta. Dietro un proxy (AUTH_TRUSTED_PROXIES) include la catena
+  //   X-Forwarded-For, vedi client-ip.ts.
   // - I cookie si scartano: la sessione viaggia solo come Bearer (plugin
   //   bearer), come in SessionAuthGuard, cosi' un cookie rimasto nel browser
   //   non autentica nulla da solo.
   const auth = app.get<Auth>(BETTER_AUTH);
   const authHandler = toNodeHandler(auth);
+  const behindProxy = trustedProxies().length > 0;
   (app.getHttpAdapter().getInstance() as Express).all('/api/auth/*splat', (req, res) => {
-    req.headers[CLIENT_IP_HEADER] = req.socket.remoteAddress ?? '';
+    req.headers[CLIENT_IP_HEADER] = clientIpChain(req.socket.remoteAddress, req.headers['x-forwarded-for'] as string | undefined, behindProxy);
     delete req.headers.cookie;
     return authHandler(req, res);
   });

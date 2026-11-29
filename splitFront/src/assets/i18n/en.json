@@ -1,4 +1,9 @@
 {
+  "common": {
+    "loading": "Loading…",
+    "deleted-user": "Deleted user",
+    "rate-limited": "Too many requests: wait a minute and try again."
+  },
   "expense-form": {
     "title-new": "New expense",
     "cancel": "Cancel",
@@ -67,19 +72,25 @@
   "select-participant": {
     "title": "Select participant",
     "close": "Close",
-    "search-placeholder": "Search by nickname",
+    "search-placeholder": "Nickname or email",
+    "search": "Search",
+    "search-hint": "Type the exact nickname or email of the person, then tap Search.",
     "searching": "Searching...",
-    "no-results": "No users found",
+    "no-results": "No user with this nickname or email. Check that it is spelled exactly right.",
+    "search-error": "Search failed. Check your connection and try again.",
     "segment-person": "Person",
     "segment-group": "Group",
-    "no-groups": "You don't belong to any group yet"
+    "no-groups": "You don't belong to any group yet",
+    "search-hint-contacts": "To add someone else, type their exact nickname or email and tap Search.",
+    "contacts": "People you split with",
+    "rate-limited": "Too many searches: wait a few minutes and try again."
   },
   "login": {
     "title": "Log in",
     "email-label": "Your email",
     "email-placeholder": "mario.rossi@email.com",
     "send-code": "Send code",
-    "code-sent": "If {{email}} has an account, we've emailed it a 6-digit code. It can take a minute: check your spam folder too.",
+    "code-sent": "We've emailed a 6-digit code to {{email}}. It can take a minute: check your spam folder too.",
     "code-label": "Code",
     "submit": "Log in",
     "resend-code": "Send a new code",
@@ -89,7 +100,20 @@
     "code-expired": "The code has expired: request a new one",
     "too-many-attempts": "Too many wrong attempts: request a new code",
     "rate-limited": "Too many requests: wait a minute and try again",
-    "generic-error": "Something went wrong, please try again"
+    "generic-error": "Something went wrong, please try again",
+    "intro": "Log in or create your account: we'll email you a code.",
+    "or": "or",
+    "continue-with-apple": "Continue with Apple",
+    "social-no-account": "There's no Split account with this email.",
+    "social-not-linked": "This email already has an account: log in once with the emailed code, then you can use this button too.",
+    "social-unavailable": "Couldn't reach the login service, please try again"
+  },
+  "welcome": {
+    "title": "Your name",
+    "heading": "What should we call you?",
+    "text": "It's the name the people you split expenses with will see and search for. You can change it any time from Profile.",
+    "continue": "Continue",
+    "other-account": "Use a different account"
   },
   "activity": {
     "load-error": "Couldn't load expenses, please try again",
@@ -134,6 +158,24 @@
       "NICKNAME_DOUBLE_SEPARATOR": ". and - can't be next to each other",
       "NICKNAME_TAKEN": "This nickname is already taken",
       "SAVE_ERROR": "Couldn't save the nickname, try again"
+    },
+    "blocked": "Blocked people",
+    "delete": {
+      "title": "Delete account",
+      "intro-title": "This can't be undone",
+      "intro": "Your account is deleted right away and can't be recovered.",
+      "balances-title": "You still have open balances",
+      "balances-owe": "You owe {{amount}}",
+      "balances-owed": "You are owed {{amount}}",
+      "balances-hint": "They won't go away: the others will keep seeing them, with \"Deleted user\" instead of your name. If you want, settle them first from the Balances tab.",
+      "balances-unknown": "We couldn't check your balances. Any open debt will stay visible to the others, with \"Deleted user\" instead of your name.",
+      "removed-title": "What gets deleted",
+      "removed": "Your email and nickname, the expenses that are only yours, your custom categories, your notifications and the people you blocked. You also leave all your groups.",
+      "kept-title": "What stays",
+      "kept": "Expenses and repayments shared with others, because they are needed for their balances. They will show \"Deleted user\" instead of your name, and the descriptions you wrote stay visible to the other participants.",
+      "confirm": "Delete my account permanently",
+      "done": "Your account has been deleted",
+      "error": "Couldn't delete the account, try again"
     }
   },
   "balances": {
@@ -251,7 +293,6 @@
     "create": "Create group",
     "name-label": "Group name",
     "name-placeholder": "e.g. Weekend trip",
-    "add-member": "Add member",
     "rename": "Rename",
     "rename-success": "Group name updated",
     "members-count": "{{count}} members",
@@ -262,7 +303,6 @@
     "rename-error": "Couldn't rename the group, please try again",
     "member-error": "Couldn't update members, please try again",
     "balances-title": "Group balances",
-    "expenses-loading": "Loading expenses...",
     "expenses-load-error": "Couldn't load the group expenses, please try again",
     "no-expenses": "No expenses in this group yet",
     "settings": "Group settings",
@@ -273,12 +313,16 @@
     "remove": "Remove",
     "cancel": "Cancel",
     "remove-member-confirm": "Remove {{name}} from the group?",
-    "member-added": "Member added",
     "member-removed": "Member removed",
     "empty-title": "No groups yet",
     "empty-cta": "Create your first group",
     "created": "Group created",
-    "add-first-expense": "Add the first expense"
+    "add-first-expense": "Add the first expense",
+    "invite-after-create": "Once the group is created you'll get a link to invite the others.",
+    "leave": "Leave group",
+    "leave-confirm": "Leave “{{group}}”?",
+    "leave-message": "You won't see its expenses any more. The expenses you are in stay, and so do their balances.",
+    "left": "You left the group"
   },
   "session": {
     "expired": "Session expired, please log in again"
@@ -288,5 +332,89 @@
     "unrecoverable": "Split needs to reload to keep working",
     "reload": "Reload",
     "later": "Later"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bell-unread": "Notifications, {{count}} unread",
+    "unread": "New",
+    "someone": "Someone",
+    "empty-title": "No notifications",
+    "empty": "When someone adds you to an expense or a group, or records a repayment with you, you'll see it here.",
+    "load-error": "Couldn't load notifications, please try again",
+    "type": {
+      "EXPENSE_ADDED": "{{actor}} added you to “{{description}}” ({{amount}})",
+      "EXPENSE_UPDATED": "{{actor}} changed “{{description}}” ({{amount}})",
+      "EXPENSE_REMOVED": "{{actor}} removed you from “{{description}}” ({{amount}})",
+      "EXPENSE_DELETED": "{{actor}} deleted “{{description}}” ({{amount}})",
+      "GROUP_ADDED": "{{actor}} added you to the group “{{group}}”",
+      "SETTLEMENT_ADDED_TO_ME": "{{actor}} recorded that they paid you {{amount}}",
+      "SETTLEMENT_ADDED_FROM_ME": "{{actor}} recorded that you paid them {{amount}}",
+      "unknown": "You have a new notification",
+      "GROUP_JOINED": "{{actor}} joined the group “{{group}}”"
+    }
+  },
+  "invite": {
+    "section": "Invite with a link",
+    "hint": "Anyone with the link can join the group and see all its expenses. Send it only to the people you want in.",
+    "expiry-label": "Expires after",
+    "expiry-1": "1 day",
+    "expiry-7": "7 days",
+    "expiry-30": "30 days",
+    "create": "Create link",
+    "create-new": "New link",
+    "link-label": "Invite link",
+    "link-ready": "Send this link to the people you want in the group. It works until {{date}}.",
+    "share": "Share",
+    "share-title": "Join “{{group}}” on Split",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copy-error": "Couldn't copy the link: select it and copy it by hand",
+    "active": "A link is active until {{date}}. To send it again create a new one: the old one stops working.",
+    "revoke": "Revoke link",
+    "revoke-confirm": "Revoke the link?",
+    "revoke-message": "Whoever has it won't be able to join any more. People already in the group stay.",
+    "revoked": "Link revoked",
+    "error": "Couldn't update the invite link, please try again"
+  },
+  "join": {
+    "title": "Group invite",
+    "invited-by": "{{name}} invites you to",
+    "members-one": "1 member",
+    "members-many": "{{count}} members",
+    "expires": "link valid until {{date}}",
+    "join": "Join the group",
+    "joined": "You joined “{{group}}”",
+    "already-member": "You're already in this group.",
+    "open-group": "Open the group",
+    "login": "Log in to join",
+    "login-hint": "With your email: if you don't have an account yet, it's created now. You'll come back here right after.",
+    "error-title": "This invite doesn't work",
+    "error-not-found": "The link is incomplete or was never valid. Ask whoever sent it for a new one.",
+    "error-expired": "The link has expired. Ask whoever sent it for a new one.",
+    "error-revoked": "The link was revoked. Ask whoever sent it for a new one.",
+    "error-generic": "Couldn't open the invite, please try again",
+    "go-home": "Go to Split"
+  },
+  "block": {
+    "block-name": "Block {{name}}",
+    "explain": "They won't be able to add you to expenses or find you with the search. Expenses you already share stay.",
+    "blocked": "You blocked {{name}}",
+    "error": "Couldn't update the blocked people, please try again",
+    "title": "Blocked people",
+    "hint": "Blocked people can't add you to expenses, find you with the search or send you notifications.",
+    "empty": "You haven't blocked anyone",
+    "unblock": "Unblock",
+    "unblock-name": "Unblock {{name}}",
+    "unblocked": "You unblocked {{name}}",
+    "close": "Close"
+  },
+  "push": {
+    "toggle": "Notifications on this device",
+    "description": "When someone adds you to an expense, records a repayment with you or joins one of your groups",
+    "unsupported": "This browser can't receive notifications",
+    "ios-install": "On iPhone they only work with Split on the Home Screen: tap Share, then “Add to Home Screen”, and open it from there",
+    "denied": "Notifications are blocked: allow them for this site in the browser settings",
+    "error": "Couldn't change the notifications, please try again"
   }
 }

@@ -16,7 +16,7 @@ test('divisione intelligente: "Quo deve a Qua, Qua deve ad Amelia" diventa "Quo 
   const amelia = await apiLogin(page.request, USERS.amelia);
   const quo = await loginAs(page, USERS.quo);
   const ids = { quo: quo.user.publicId, qua: qua.user.publicId, amelia: amelia.user.publicId };
-  const group = await createGroup(page.request, quo, 'Campeggio', [ids.qua, ids.amelia]);
+  const group = await createGroup(page.request, quo, 'Campeggio', [qua, amelia]);
   const shares = (who: keyof typeof ids) =>
     Object.values(ids).map((id) => ({ userPublicId: id, share: id === ids[who] ? 20 : 0 }));
   await createExpense(page.request, quo, {

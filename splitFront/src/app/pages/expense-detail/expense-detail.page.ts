@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import {
+  ActionSheetController,
   AlertController,
   IonBackButton,
   IonButton,
@@ -26,11 +27,15 @@ import { addIcons } from 'ionicons';
 import { createOutline, receiptOutline, trashOutline } from 'ionicons/icons';
 
 import { CATEGORY_ICONS, isSmartSplit } from '../../models/category.model';
+import { User } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
+import { UserService } from '../../services/user.service';
 import { ExpenseListItem, ExpenseService } from '../../services/expense.service';
 import { AmountPipe } from '../../pipes/amount.pipe';
 import { initialOf } from '../../utils/initial';
 import { ExpenseFormModal } from '../expense-form/expense-form.modal';
+import { UserNamePipe } from '../../pipes/user-name.pipe';
+import { isDeletedNickname } from '../../utils/nickname';
 
 // Dettaglio di una spesa. Stessa pagina su due rotte, cosi' resta nella tab da
 // cui e' stata aperta:
@@ -45,6 +50,7 @@ import { ExpenseFormModal } from '../expense-form/expense-form.modal';
   styleUrls: ['./expense-detail.page.scss'],
   standalone: true,
   imports: [
+    UserNamePipe,
     AmountPipe,
     CommonModule,
     TranslatePipe,
@@ -65,7 +71,9 @@ import { ExpenseFormModal } from '../expense-form/expense-form.modal';
 })
 export class ExpenseDetailPage implements OnInit {
   private route = inject(ActivatedRoute);
+  private actionSheetCtrl = inject(ActionSheetController);
   private alertCtrl = inject(AlertController);
+  private userService = inject(UserService);
   private modalCtrl = inject(ModalController);
   private navCtrl = inject(NavController);
   private toastCtrl = inject(ToastController);
@@ -187,9 +195,42 @@ export class ExpenseDetailPage implements OnInit {
     });
   }
 
-  private async presentToast(messageKey: string, color: 'success' | 'danger') {
+  // Toccando un altro partecipante: "Blocca" (2026-11-07). Come per gli
+  // alert, niente `handler`: si legge il ruolo alla chiusura.
+  // Ne' se stessi ne' un account cancellato, che non si puo' bloccare.
+  canAct(person: User): boolean {
+    return person.publicId !== this.mePublicId && !isDeletedNickname(person.nickName);
+  }
+
+  async openPersonActions(person: User) {
+    if (!this.canAct(person)) {
+      return;
+    }
+    const sheet = await this.actionSheetCtrl.create({
+      header: person.nickName,
+      subHeader: this.translate.instant('block.explain'),
+      buttons: [
+        { text: this.translate.instant('block.block-name', { name: person.nickName }), role: 'destructive' },
+        { text: this.translate.instant('expense-detail.cancel'), role: 'cancel' },
+      ],
+    });
+    await sheet.present();
+    const { role } = await sheet.onWillDismiss();
+    if (role === 'destructive') {
+      this.userService.block(person.publicId).subscribe({
+        next: () => this.presentToast('block.blocked', 'success', { name: person.nickName }),
+        error: () => this.presentToast('block.error', 'danger'),
+      });
+    }
+  }
+
+  private async presentToast(
+    messageKey: string,
+    color: 'success' | 'danger',
+    params: Record<string, string> = {},
+  ) {
     const toast = await this.toastCtrl.create({
-      message: this.translate.instant(messageKey),
+      message: this.translate.instant(messageKey, params),
       duration: 2000,
       position: 'bottom',
       color,

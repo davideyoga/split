@@ -24,6 +24,28 @@ export const USERS = {
   amelia: 'amelia@disney.test',
   ciccio: 'ciccio@disney.test',
   clarabella: 'clarabella@disney.test',
+  orazio: 'orazio@disney.test',
+  battista: 'battista@disney.test',
+  rockerduck: 'rockerduck@disney.test',
+  brigitta: 'brigitta@disney.test',
+  paperoga: 'paperoga@disney.test',
+  gedeone: 'gedeone@disney.test',
+  bassotto: 'bassotto@disney.test',
+  nocciola: 'nocciola@disney.test',
+  gongolo: 'gongolo@disney.test',
+  ezechiele: 'ezechiele@disney.test',
+  trudy: 'trudy@disney.test',
+  gambadilegno: 'gambadilegno@disney.test',
+  filo: 'filo@disney.test',
+  macchianera: 'macchianera@disney.test',
+  paperetta: 'paperetta@disney.test',
+  anacleto: 'anacleto@disney.test',
+  basettoni: 'basettoni@disney.test',
+  manetta: 'manetta@disney.test',
+  etabeta: 'etabeta@disney.test',
+  topesio: 'topesio@disney.test',
+  pennino: 'pennino@disney.test',
+  paperinik: 'paperinik@disney.test',
 } as const;
 
 export interface Session {
@@ -66,7 +88,7 @@ export async function loginAs(page: Page, email: string): Promise<Session> {
   return session;
 }
 
-/** Crea una spesa via API, per i test che partono da dati già presenti. */
+/** Crea una spesa via API, per i test che partono da dati già presenti. Ne restituisce il publicId. */
 export async function createExpense(
   request: APIRequestContext,
   session: Session,
@@ -81,27 +103,63 @@ export async function createExpense(
     date?: string;
     categoryPublicId?: string;
   },
-): Promise<void> {
+): Promise<{ publicId: string }> {
   const response = await request.post(`${API_URL}/expense`, {
     headers: { Authorization: `Bearer ${session.accessToken}` },
     data: body,
   });
   expect(response.ok(), `creazione spesa ${JSON.stringify(body)}`).toBeTruthy();
+  return response.json();
 }
 
-/** Crea un gruppo via API (il creatore ne fa sempre parte). */
+/**
+ * Crea un gruppo via API e ci fa entrare `members` come nell'app (2026-11-07):
+ * un link d'invito del creatore, poi `join` di ognuno. Il gruppo nasce col
+ * solo creatore; ai membri gia' dentro arriva GROUP_JOINED per ogni ingresso.
+ */
 export async function createGroup(
   request: APIRequestContext,
   session: Session,
   name: string,
-  memberPublicIds: string[],
+  members: Session[] = [],
 ): Promise<{ publicId: string }> {
   const response = await request.post(`${API_URL}/group`, {
     headers: { Authorization: `Bearer ${session.accessToken}` },
-    data: { name, memberPublicIds },
+    data: { name },
   });
   expect(response.ok(), `creazione gruppo ${name}`).toBeTruthy();
-  return response.json();
+  const group = (await response.json()) as { publicId: string };
+  if (members.length > 0) {
+    const token = await createInvite(request, session, group.publicId);
+    for (const member of members) {
+      await joinGroup(request, member, token);
+    }
+  }
+  return group;
+}
+
+/** Link d'invito di un gruppo (revoca il precedente): ne restituisce il token. */
+export async function createInvite(
+  request: APIRequestContext,
+  session: Session,
+  groupPublicId: string,
+  expiresInDays: 1 | 7 | 30 = 7,
+): Promise<string> {
+  const response = await request.post(`${API_URL}/group/${groupPublicId}/invite`, {
+    headers: { Authorization: `Bearer ${session.accessToken}` },
+    data: { expiresInDays },
+  });
+  expect(response.ok(), 'creazione link d\'invito').toBeTruthy();
+  return ((await response.json()) as { token: string }).token;
+}
+
+/** Entra in un gruppo con il token del link. */
+export async function joinGroup(request: APIRequestContext, session: Session, token: string): Promise<void> {
+  const response = await request.post(`${API_URL}/invite/join`, {
+    headers: { Authorization: `Bearer ${session.accessToken}` },
+    data: { token },
+  });
+  expect(response.ok(), `${session.user.nickName} entra nel gruppo`).toBeTruthy();
 }
 
 /** publicId di una categoria preconfigurata (per slug: 'food', 'transport', ...). */

@@ -1,0 +1,61 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/activity"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ 'notifications.title' | translate }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (loadError) {
+    <p class="ion-padding-horizontal">{{ 'notifications.load-error' | translate }}</p>
+  } @else if (!loaded) {
+    <app-loading-skeleton [rows]="5" [header]="false" [amounts]="false"></app-loading-skeleton>
+  } @else if (rows.length === 0) {
+    <div class="ion-padding ion-text-center">
+      <h2>{{ 'notifications.empty-title' | translate }}</h2>
+      <p>{{ 'notifications.empty' | translate }}</p>
+    </div>
+  } @else {
+    <ion-list lines="none">
+      @for (row of rows; track row.publicId) {
+        <ion-item
+          [button]="!!row.link"
+          [detail]="false"
+          [routerLink]="row.link"
+          [class.unread]="highlighted.has(row.publicId)"
+        >
+          <div slot="start" class="avatar" [class.neutral]="!row.link">
+            <ion-icon [name]="row.icon" aria-hidden="true"></ion-icon>
+          </div>
+          <ion-label class="ion-text-wrap">
+            <h2>
+              @if (highlighted.has(row.publicId)) {
+                <span class="sr-only">{{ 'notifications.unread' | translate }}:</span>
+              }
+              {{
+                row.key
+                  | translate
+                    : {
+                        actor: row.actor ? (row.actor | userName) : ('notifications.someone' | translate),
+                        description: row.description || (row.fallbackKey | translate),
+                        amount: (row.cents | money: row.currency),
+                        group: row.group,
+                      }
+              }}
+            </h2>
+            <p>{{ row.createdDate | date: 'dd/MM/yyyy HH:mm' }}</p>
+          </ion-label>
+          @if (highlighted.has(row.publicId)) {
+            <span slot="end" class="unread-dot" aria-hidden="true"></span>
+          }
+        </ion-item>
+      }
+    </ion-list>
+  }
+</ion-content>

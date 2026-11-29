@@ -2,6 +2,7 @@
   <ion-toolbar>
     <ion-title>{{ 'groups.title' | translate }}</ion-title>
     <ion-buttons slot="end">
+      <app-notification-bell></app-notification-bell>
       <app-profile-button></app-profile-button>
     </ion-buttons>
   </ion-toolbar>
@@ -14,7 +15,9 @@
 
   @if (loadError) {
     <p class="ion-padding-horizontal">{{ 'groups.load-error' | translate }}</p>
-  } @else if (loaded && groups.length === 0) {
+  } @else if (!loaded) {
+    <app-loading-skeleton [rows]="4" [amounts]="false"></app-loading-skeleton>
+  } @else if (groups.length === 0) {
     <!-- Empty state: titolo, frase e bottone verso l'azione. -->
     <div class="ion-padding ion-text-center">
       <h2>{{ 'groups.empty-title' | translate }}</h2>

@@ -85,6 +85,7 @@
           <ion-icon slot="end" name="chevron-forward" color="medium" aria-hidden="true"></ion-icon>
         </ion-item>
       </ion-list>
+      <app-group-invite [groupPublicId]="publicId" [groupName]="group.name"></app-group-invite>
     </div>
 
     <ion-fab slot="fixed" vertical="bottom" horizontal="end">
@@ -92,5 +93,9 @@
         <ion-icon name="add"></ion-icon>
       </ion-fab-button>
     </ion-fab>
+  } @else {
+    <!-- Primo caricamento del gruppo; poi lo scheletro lo mostra
+         app-group-expenses, finche' non arrivano le spese. -->
+    <app-loading-skeleton [header]="false"></app-loading-skeleton>
   }
 </ion-content>

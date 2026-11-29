@@ -2,6 +2,7 @@
   <ion-toolbar>
     <ion-title>{{ 'tabs.balances' | translate }}</ion-title>
     <ion-buttons slot="end">
+      <app-notification-bell></app-notification-bell>
       <app-profile-button></app-profile-button>
     </ion-buttons>
   </ion-toolbar>
@@ -14,6 +15,9 @@
 
   @if (loadError) {
     <p class="ion-padding-horizontal">{{ 'settlements.load-error' | translate }}</p>
+  } @else if (!loaded) {
+    <!-- Primo caricamento: senza, prima dei dati compariva "nessun saldo". -->
+    <app-loading-skeleton [tiles]="true" [header]="false" [rows]="4"></app-loading-skeleton>
   } @else {
     <app-expense-balances
       [expenses]="expenses"
@@ -37,9 +41,9 @@
             <ion-label>
               <h2>
                 @if (settlement.to.publicId === mePublicId) {
-                  {{ 'settlements.they-paid-you' | translate: { name: settlement.from.nickName } }}
+                  {{ 'settlements.they-paid-you' | translate: { name: (settlement.from.nickName | userName) } }}
                 } @else {
-                  {{ 'settlements.you-paid-them' | translate: { name: settlement.to.nickName } }}
+                  {{ 'settlements.you-paid-them' | translate: { name: (settlement.to.nickName | userName) } }}
                 }
               </h2>
               <p>

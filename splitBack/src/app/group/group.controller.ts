@@ -14,7 +14,6 @@ import { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
 import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { CreateGroupDto } from './dto/create-group.dto';
-import { GroupMembersDto } from './dto/group-members.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
 import { GroupService } from './group.service';
 
@@ -55,17 +54,6 @@ export class GroupController {
   ) {
     const user = request['user'] as AuthUser;
     return this.groupService.rename(user.publicId, publicId, dto);
-  }
-
-  @Post('/:publicId/members')
-  @UseGuards(SessionAuthGuard)
-  addMembers(
-    @Req() request: Request,
-    @Param('publicId') publicId: string,
-    @Body(new ValidationPipe()) dto: GroupMembersDto,
-  ) {
-    const user = request['user'] as AuthUser;
-    return this.groupService.addMembers(user.publicId, publicId, dto);
   }
 
   @Delete('/:publicId/members/:userPublicId')

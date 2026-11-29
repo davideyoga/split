@@ -4,33 +4,46 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
 // E' anche la tabella `user` di Better Auth (splitBack/src/app/auth/auth.factory.ts),
 // che ne rimappa i campi: name -> nickName, emailVerified -> confirmed,
 // createdAt -> createdDate. `image` e `updatedAt` esistono solo per Better Auth.
 model User {
-  id                   Int                @id @default(autoincrement())
-  email                String             @unique
-  publicId             String             @unique @default(uuid())
+  id                   Int                   @id @default(autoincrement())
+  email                String                @unique
+  publicId             String                @unique @default(uuid())
   // citext: @unique ignora maiuscole/minuscole. Regole del nickname in
   // splitBack/src/app/user/nickname.ts.
-  nickName             String             @unique @db.Citext
-  expenseContributions ExpenseContribution[]
-  expensesCreatedByMe  Expense[]          @relation("CreatedBy")
-  expensesPaidByMe     Expense[]          @relation("PaidBy")
-  userOnGroups         UserOnGroup[]
+  nickName             String                @unique @db.Citext
+  expenseContributions ExpenseContribution[] @relation("ContributionUser")
+  expensesCreatedByMe  Expense[]             @relation("CreatedBy")
+  expensesPaidByMe     Expense[]             @relation("PaidBy")
+  userOnGroups         UserOnGroup[]         @relation("MembershipUser")
   categories           Category[]
-  settlementsPaid      Settlement[]       @relation("SettlementFrom")
-  settlementsReceived  Settlement[]       @relation("SettlementTo")
-  settlementsCreated   Settlement[]       @relation("SettlementCreatedBy")
-  createdDate          DateTime           @default(now())
-  updatedAt            DateTime           @default(now()) @updatedAt
-  confirmed            Boolean            @default(false)
+  settlementsPaid      Settlement[]          @relation("SettlementFrom")
+  settlementsReceived  Settlement[]          @relation("SettlementTo")
+  settlementsCreated   Settlement[]          @relation("SettlementCreatedBy")
+  createdDate          DateTime              @default(now())
+  updatedAt            DateTime              @default(now()) @updatedAt
+  confirmed            Boolean               @default(false)
+  // Registrato da solo (codice via email, Google o Apple) e non ha ancora
+  // scelto il nickname: ne ha uno provvisorio e l'app lo manda su /welcome.
+  // Torna false con PATCH /api/user/me. Chi viene da seed/add-users ha gia' il suo.
+  needsName            Boolean               @default(false)
+  // Account cancellato dal Profilo (2026-11-08): la riga resta svuotata, perche'
+  // spese e rimborsi degli altri la referenziano (account-deletion.service.ts).
+  deletedAt            DateTime?
   image                String?
   sessions             Session[]
   accounts             Account[]
+  notifications        Notification[]        @relation("NotificationRecipient")
+  notificationsCaused  Notification[]        @relation("NotificationActor")
+  groupInvites         GroupInvite[]
+  blocks               UserBlock[]           @relation("Blocker")
+  blockedBy            UserBlock[]           @relation("Blocked")
+  pushDevices          PushDevice[]
 }
 
 // Tabelle di Better Auth (login con codice via email). Gli id sono interi
@@ -85,18 +98,16 @@ model Verification {
 }
 
 model ExpenseContribution {
-
   id          Int      @id @default(autoincrement())
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation("ContributionUser", fields: [userId], references: [id])
   userId      Int
   expense     Expense  @relation(fields: [expenseId], references: [id])
   expenseId   Int
-  share       Decimal  // Quanto deve questa persona per questa spesa
+  share       Decimal // Quanto deve questa persona per questa spesa
   createdDate DateTime @default(now())
 }
 
 model Expense {
-
   id                   Int                   @id @default(autoincrement())
   publicId             String                @unique @default(uuid())
   amount               Decimal
@@ -115,9 +126,11 @@ model Expense {
   createdById          Int
   group                Group?                @relation(fields: [groupId], references: [id])
   groupId              Int?
-  description          String
+  // Al massimo 300 caratteri, come MAX_TEXT_LENGTH in splitBack/src/app/limits.ts.
+  description          String                @db.VarChar(300)
   paidBy               User                  @relation("PaidBy", fields: [paidById], references: [id])
   paidById             Int
+  notifications        Notification[]
 }
 
 // Rimborso fra due utenti: `from` da' `amount` a `to`. Non appartiene a nessun
@@ -126,30 +139,34 @@ model Expense {
 // i due, non quello di un gruppo. Lo puo' registrare ed eliminare uno qualsiasi
 // dei due.
 model Settlement {
-  id          Int      @id @default(autoincrement())
-  publicId    String   @unique @default(uuid())
-  from        User     @relation("SettlementFrom", fields: [fromId], references: [id])
-  fromId      Int
-  to          User     @relation("SettlementTo", fields: [toId], references: [id])
-  toId        Int
-  amount      Decimal
-  currency    String   @default("EUR") // Pronto per V2.0
-  note        String?
-  createdBy   User     @relation("SettlementCreatedBy", fields: [createdById], references: [id])
-  createdById Int
-  createdDate DateTime @default(now())
+  id            Int            @id @default(autoincrement())
+  publicId      String         @unique @default(uuid())
+  from          User           @relation("SettlementFrom", fields: [fromId], references: [id])
+  fromId        Int
+  to            User           @relation("SettlementTo", fields: [toId], references: [id])
+  toId          Int
+  amount        Decimal
+  currency      String         @default("EUR") // Pronto per V2.0
+  // Al massimo 300 caratteri, come la descrizione delle spese.
+  note          String?        @db.VarChar(300)
+  createdBy     User           @relation("SettlementCreatedBy", fields: [createdById], references: [id])
+  createdById   Int
+  createdDate   DateTime       @default(now())
+  notifications Notification[]
 
   @@index([fromId])
   @@index([toId])
 }
 
 model Group {
-  id              Int              @id() @default(autoincrement())
-  publicId        String           @unique @default(uuid())
-  name            String
-  usersOnGroup    UserOnGroup[]
-  expenses        Expense[]
-  createdDate     DateTime         @default(now())
+  id            Int            @id() @default(autoincrement())
+  publicId      String         @unique @default(uuid())
+  name          String
+  usersOnGroup  UserOnGroup[]
+  expenses      Expense[]
+  createdDate   DateTime       @default(now())
+  notifications Notification[]
+  invites       GroupInvite[]
 }
 
 // Categorie delle spese. ownerId null = categoria preconfigurata di sistema,
@@ -160,7 +177,7 @@ model Category {
   id          Int       @id @default(autoincrement())
   publicId    String    @unique @default(uuid())
   slug        String?   @unique // solo per le preconfigurate; garantisce che non ci siano globali duplicate
-  name        String?   // solo per quelle utente
+  name        String? // solo per quelle utente
   icon        String    @default("pricetag-outline") // nome ionicon
   color       String?
   owner       User?     @relation(fields: [ownerId], references: [id])
@@ -173,12 +190,118 @@ model Category {
 }
 
 model UserOnGroup {
-  id          Int      @id() @default(autoincrement())
+  id          Int          @id() @default(autoincrement())
   groupId     Int
-  group       Group    @relation(fields: [groupId], references: [id])
+  group       Group        @relation(fields: [groupId], references: [id])
   userId      Int
-  user        User     @relation(fields: [userId], references: [id])
-  createdDate DateTime @default(now())
+  user        User         @relation("MembershipUser", fields: [userId], references: [id])
+  createdDate DateTime     @default(now())
+  // Il link con cui e' entrato (2026-11-07): audit minimo. null = creatore del
+  // gruppo, o membro aggiunto prima dei link.
+  invite      GroupInvite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  inviteId    Int?
 
   @@unique([groupId, userId])
+}
+
+// Link d'invito a un gruppo (2026-11-07, doc/InvitiGruppo.md): nei gruppi si
+// entra solo cosi'. Del token si salva solo lo SHA-256, come per i codici di
+// login. Un solo link attivo per gruppo: crearne uno revoca i precedenti, che
+// restano per l'audit.
+model GroupInvite {
+  id          Int           @id @default(autoincrement())
+  group       Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId     Int
+  tokenHash   String        @unique
+  createdBy   User          @relation(fields: [createdById], references: [id])
+  createdById Int
+  createdDate DateTime      @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  members     UserOnGroup[]
+
+  @@index([groupId])
+}
+
+// Notifica per un utente (2026-10-25): un messaggio su qualcosa che un altro ha
+// fatto e che lo riguarda, non lo stato di una richiesta (quello, per amicizie
+// e spese in attesa, stara' nelle loro tabelle). Niente testo generato: il
+// frontend traduce `notifications.type.<type>` nella lingua di chi legge, coi
+// dati delle relazioni. Si crea solo da NotificationService.notify(), nella
+// stessa transazione dell'azione: li' si aggancera' anche la push.
+model Notification {
+  id           Int         @id @default(autoincrement())
+  publicId     String      @unique @default(uuid())
+  // Destinatario.
+  user         User        @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  userId       Int
+  // EXPENSE_ADDED, GROUP_ADDED, ... (notification.types.ts). Stringa e non
+  // enum Postgres: un tipo nuovo non chiede una migrazione.
+  type         String
+  // Chi ha fatto l'azione.
+  actor        User?       @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId      Int?
+  // Cascade: una notifica non mostra mai una spesa, un gruppo o un rimborso
+  // che non esistono piu'.
+  expense      Expense?    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  expenseId    Int?
+  group        Group?      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId      Int?
+  settlement   Settlement? @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  settlementId Int?
+  // Istantanea di una spesa eliminata o da cui si e' stati tolti:
+  // { description, amount, currency, categorySlug }. Solo dati e testo scritto
+  // dagli utenti.
+  params       Json?
+  readAt       DateTime?
+  createdDate  DateTime    @default(now())
+  // Push (doc/NotifichePush.md): null = non ancora gestita. La scrive
+  // PushDispatcher dopo il commit, anche quando la push non parte (tipo
+  // escluso, nessun dispositivo, push spente). Le righe nate prima delle push
+  // l'hanno uguale a createdDate. La campanella non la guarda.
+  pushedAt     DateTime?
+
+  @@index([userId, createdDate])
+  @@index([userId, readAt])
+  @@index([pushedAt])
+}
+
+// Un dispositivo che riceve le push (2026-11-12, doc/NotifichePush.md). Oggi
+// solo browser e PWA (Web Push); Android (FCM) e iOS (APNs) useranno la stessa
+// tabella con un'altra `platform`. Contiene segreti (endpoint e chiavi), quindi
+// resta fuori dagli snapshot: SKIP_DATA in tools/db-snapshot/snapshot.mts.
+model PushDevice {
+  id          Int      @id @default(autoincrement())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  // 'web'; in futuro 'android' | 'ios'. Stringa e non enum, come Notification.type.
+  platform    String
+  // Web Push: l'URL del servizio di consegna del browser (per FCM/APNs sara'
+  // il token). Unico: lo stesso browser registrato da un altro utente passa a lui.
+  endpoint    String   @unique
+  // Chiavi di cifratura del browser (Web Push); null per i token nativi.
+  p256dh      String?
+  auth        String?
+  // 'it' | 'en': la lingua dell'app e' per dispositivo, e la push la segue.
+  locale      String
+  createdDate DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([userId])
+}
+
+// "Blocca" (2026-11-07, doc/InvitiGruppo.md): `blocked` non trova piu' `blocker`
+// con la ricerca ne' fra i contatti, non puo' aggiungerlo a nuove spese ne'
+// registrare rimborsi con lui, e le sue azioni non gli mandano notifiche. Le
+// spese e i gruppi gia' in comune restano: i saldi sono debiti veri.
+model UserBlock {
+  id          Int      @id @default(autoincrement())
+  blocker     User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockerId   Int
+  blocked     User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  blockedId   Int
+  createdDate DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

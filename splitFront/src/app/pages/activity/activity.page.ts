@@ -23,6 +23,7 @@ import { addIcons } from 'ionicons';
 import { add, chevronForward, searchOutline } from 'ionicons/icons';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 import { ExpenseListItem, ExpenseService } from '../../services/expense.service';
 import { SettlementService } from '../../services/settlement.service';
 import { isSmartSplit } from '../../models/category.model';
@@ -31,7 +32,10 @@ import { MoneyPipe } from '../../pipes/money.pipe';
 import { ExpenseFormModal } from '../expense-form/expense-form.modal';
 import { MonthlySpendingComponent } from '../../components/monthly-spending/monthly-spending.component';
 import { ExpenseListComponent } from '../../components/expense-list/expense-list.component';
+import { LoadingSkeletonComponent } from '../../components/loading-skeleton/loading-skeleton.component';
+import { NotificationBellComponent } from '../../components/notification-bell/notification-bell.component';
 import { ProfileButtonComponent } from '../../components/profile-button/profile-button.component';
+import { displayName } from '../../pipes/user-name.pipe';
 
 // Tab Attivita': i due lavori dell'app alla pari, in due riquadri gemelli
 // (speso del mese -> pagina Spese, saldo netto -> tab Saldi), poi le spese con
@@ -43,6 +47,8 @@ import { ProfileButtonComponent } from '../../components/profile-button/profile-
   standalone: true,
   imports: [
     ExpenseListComponent,
+    LoadingSkeletonComponent,
+    NotificationBellComponent,
     ProfileButtonComponent,
     IonButton,
     IonButtons,
@@ -66,6 +72,7 @@ import { ProfileButtonComponent } from '../../components/profile-button/profile-
 })
 export class ActivityPage {
   private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
   private expenseService = inject(ExpenseService);
   private settlementService = inject(SettlementService);
   private modalCtrl = inject(ModalController);
@@ -90,6 +97,7 @@ export class ActivityPage {
   // un gruppo deve comparire anche qui.
   ionViewWillEnter() {
     this.loadExpenses();
+    this.notificationService.refreshCount();
   }
 
   // I rimborsi servono solo al saldo netto (la lista mostra le spese): senza,
@@ -154,7 +162,7 @@ export class ActivityPage {
     this.filteredExpenses = listed.filter((expense) =>
       [
         expense.description,
-        expense.paidBy.nickName,
+        displayName(this.translate, expense.paidBy.nickName),
         expense.group?.name,
         expense.category?.name ??
           (expense.category?.slug

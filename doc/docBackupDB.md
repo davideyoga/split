@@ -35,6 +35,39 @@ DATABASE_URL='<stringa Neon>' npm run db:add-user -- mario@example.com Mario.Ros
 - L'utente nasce già confermato: entra subito con la sua email e il codice che riceve.
 - Se l'email esiste già, lo script non fa niente e non cambia il nickname. Puoi rilanciarlo senza rischi.
 - **Lancialo dopo il deploy**, quando Neon ha già le migrazioni del codice attuale. Prima, la creazione fallisce sulle colonne che a Neon mancano ancora.
-- Per più utenti insieme: scrivili in `splitBack/prisma/users.local.json` come `[{ "email": "...", "nickName": "..." }]`, poi lancia `DATABASE_URL='<stringa Neon>' npm run db:add-user`. Il file è gitignored.
 - La stringa va sempre scritta nel comando: lo script non legge `.env`, così non scrivi per sbaglio sul database sbagliato. Controlla la prima riga dell'output, `Database: <host>/<db>`.
 - L'avviso `MODULE_TYPELESS_PACKAGE_JSON` è innocuo.
+
+### Più utenti insieme
+
+Scrivili in `splitBack/prisma/users.local.json`. Il file è gitignored, quindi le email non finiscono nel repository. Qui il nickname è obbligatorio.
+
+```json
+[
+  { "email": "mario.rossi@gmail.com", "nickName": "Mario.Rossi" },
+  { "email": "giulia.bianchi@libero.it", "nickName": "Giulia" },
+  { "email": "luca.verdi@outlook.com", "nickName": "Luca-V" }
+]
+```
+
+Poi lancia il comando senza argomenti:
+
+```bash
+DATABASE_URL='<stringa Neon>' npm run db:add-user
+```
+
+Output atteso:
+
+```
+Database: ep-....neon.tech/neondb — 3 utenti
+
+✔ creato      Mario.Rossi    <mario.rossi@gmail.com>
+✔ creato      Giulia         <giulia.bianchi@libero.it>
+· gia' presente Luca-V       <luca.verdi@outlook.com>
+
+Fatto.
+```
+
+- Se un nickname del file non rispetta le regole, lo script si ferma prima di scrivere qualsiasi cosa.
+- Se un nickname è già usato da un altro utente, salta solo quell'utente e aggiunge gli altri. Correggi il file e rilancia: gli utenti già creati risultano "già presente".
+- Il file può avere un altro nome o stare altrove: passalo come argomento, per esempio `npm run db:add-user -- ~/tester-dicembre.json`.

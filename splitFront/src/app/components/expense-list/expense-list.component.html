@@ -15,10 +15,11 @@
   <ion-list lines="none">
     @for (row of group.rows; track row.expense.publicId) {
       <ion-item button [detail]="false" [routerLink]="row.link">
-        <!-- La categoria e' solo l'icona: il nome resta per i lettori di schermo. -->
+        <!-- Con la descrizione la categoria e' solo l'icona, e il nome resta
+             per i lettori di schermo; senza, il nome e' gia' il titolo. -->
         <div slot="start" class="avatar" [class.neutral]="!row.expense.category">
           <ion-icon [name]="row.icon" aria-hidden="true"></ion-icon>
-          @if (row.expense.category; as category) {
+          @if (row.expense.description && row.expense.category; as category) {
             <span class="sr-only">
               {{ category.name || ('categories.' + category.slug | translate) }}
             </span>
@@ -26,8 +27,17 @@
         </div>
         <!-- Una riga per titolo e sottotitolo, troncati: righe tutte alte uguali. -->
         <ion-label class="ion-text-nowrap">
+          <!-- Titolo: la descrizione; senza, il nome della categoria (copre
+               anche le spese della divisione intelligente); senza nemmeno
+               quella, "Spesa senza titolo". -->
           <h2>
-            {{ row.expense.description || ((isSmartSplit(row.expense) ? 'categories.smart-split' : 'expense-detail.untitled') | translate) }}
+            @if (row.expense.description) {
+              {{ row.expense.description }}
+            } @else if (row.expense.category; as category) {
+              {{ category.name || ('categories.' + category.slug | translate) }}
+            } @else {
+              {{ 'expense-detail.untitled' | translate }}
+            }
           </h2>
           <p>
             @if (row.solo) {

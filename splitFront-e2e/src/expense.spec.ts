@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { API_URL } from './support/env';
 import { t } from './support/i18n';
 import { fillInput, toast, topModal, visible } from './support/ionic';
-import { apiLogin, loginAs, USERS } from './support/session';
+import { apiLogin, createExpense, loginAs, presetCategoryId, USERS } from './support/session';
 
 // Stesso formato dei template (`date: 'dd/MM/yyyy'`).
 function label(date: Date): string {
@@ -166,4 +166,33 @@ test('importi e testi oltre i tetti vengono rifiutati', async ({ request }) => {
   // Tolto subito: non deve restare nei saldi di Pippo e Pluto.
   const { publicId } = await withNote.json();
   expect((await request.delete(`${API_URL}/settlement/${publicId}`, { headers })).status()).toBe(204);
+});
+
+test('in lista il titolo è la descrizione, altrimenti il nome della categoria', async ({ page }) => {
+  const session = await loginAs(page, USERS.pippo);
+  const food = await presetCategoryId(page.request, session, 'food');
+  const transport = await presetCategoryId(page.request, session, 'transport');
+  const { publicId: custom } = await (
+    await page.request.post(`${API_URL}/category`, {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      data: { name: 'Regali' },
+    })
+  ).json();
+
+  await createExpense(page.request, session, { amount: 12, categoryPublicId: food });
+  await createExpense(page.request, session, { amount: 7, categoryPublicId: custom });
+  await createExpense(page.request, session, { amount: 3, description: 'Biglietto bus', categoryPublicId: transport });
+  await createExpense(page.request, session, { amount: 4 });
+
+  await page.goto('/tabs/activity');
+  const list = visible(page.locator('app-activity app-expense-list'));
+  const title = (name: string) => list.getByRole('heading', { name, exact: true });
+  // Senza descrizione: il nome della categoria, preset (tradotto) o personale.
+  await expect(title(t('categories.food'))).toHaveCount(1);
+  await expect(title('Regali')).toHaveCount(1);
+  // Con la descrizione la categoria resta solo l'icona.
+  await expect(title('Biglietto bus')).toHaveCount(1);
+  await expect(title(t('categories.transport'))).toHaveCount(0);
+  // Senza nessuna delle due: "Spesa senza titolo".
+  await expect(title(t('expense-detail.untitled')).first()).toBeVisible();
 });

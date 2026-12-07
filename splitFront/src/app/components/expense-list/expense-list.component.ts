@@ -5,7 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { addIcons } from 'ionicons';
 import { receiptOutline } from 'ionicons/icons';
 
-import { CATEGORY_ICONS, isSmartSplit } from '../../models/category.model';
+import { CATEGORY_ICONS } from '../../models/category.model';
 import { AuthService } from '../../services/auth.service';
 import { ExpenseListItem } from '../../services/expense.service';
 import { LanguageService } from '../../services/language.service';
@@ -46,8 +46,9 @@ interface DayGroup {
 }
 
 // Lista di spese gia' caricate, raggruppate per giorno (Oggi, Ieri, poi la
-// data): icona della categoria, descrizione, chi ha pagato e con chi, importo;
-// ogni riga apre il dettaglio della spesa. Presentazionale come
+// data): icona della categoria, descrizione (o, se manca, il nome della
+// categoria), chi ha pagato e con chi, importo; ogni riga apre il dettaglio
+// della spesa. Presentazionale come
 // app-expense-balances: niente chiamate HTTP, empty state e titolo li decide la
 // pagina che la usa (Attivita', gruppo, spese di una categoria). Le spese
 // devono arrivare dalla piu' recente, come le manda l'API.
@@ -99,9 +100,6 @@ export class ExpenseListComponent {
     }
     return groups;
   });
-
-  // Titolo tradotto delle spese della divisione intelligente (senza descrizione).
-  isSmartSplit = isSmartSplit;
 
   constructor() {
     // Le icone delle categorie arrivano dal DB: vanno registrate tutte.

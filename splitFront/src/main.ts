@@ -20,6 +20,11 @@ import {authInterceptor} from "./app/services/auth.interceptor";
 import {detectInitialLang} from "./app/services/language.service";
 import {isDevMode} from "@angular/core";
 import {provideServiceWorker} from "@angular/service-worker";
+import {installOverlayBack} from "./app/services/overlay-back";
+
+// Prima del bootstrap: il suo listener su popstate deve precedere quello del
+// router (vedi overlay-back.ts).
+installOverlayBack();
 
 
 bootstrapApplication(AppComponent, {

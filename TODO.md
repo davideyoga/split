@@ -35,9 +35,9 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 
 
 ## 4. Rete di sicurezza operativa
-- Nessuna CI: manca `.github/workflows`. Con alcuni e2e ancora instabili (vedi CLAUDE.md, "Known gaps"), una regressione puo' arrivare in produzione senza che nessuno se ne accorga.
+- CI: il workflow c'e' (`.github/workflows/ci.yml`, vedi [doc/CI.md](doc/CI.md)), ma non e' ancora stato provato su GitHub. Da fare: primo push e correzione di quello che fallisce; poi su Render "Auto-Deploy: After CI Checks Pass" per backend e static site, altrimenti una CI rossa non ferma il deploy.
+- Notifiche push su iPhone: su Android funzionano (provato il 2026-12-07), su iOS no. Da capire dove si blocca: stato dell'interruttore nel Profilo, eventuale `Push non consegnata (403)` nel log di Render (`VAPID_SUBJECT` non accettato da Apple), permessi in Impostazioni → Notifiche.
 - Nessun monitoraggio degli errori in produzione: un invio fallito del codice di login (`MailService`, non atteso) o il DB irraggiungibile (`PrismaService` ingoia l'errore di `$connect()`) si vedono solo nel log di Render.
-- Notifiche push, prova vera su Render: impostare `PUSH_TRANSPORT=live` e le chiavi VAPID, poi provare con Chrome su Android e con un iPhone con Split sulla schermata Home (nell'UE non e' verificato che funzionino per le PWA).
 
 
 ## 5. Feedback dei tester e tracciamento delle spese
@@ -79,7 +79,9 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 
 
 ## Debito tecnico
-- Vulnerabilita' note rimaste dopo l'aggiornamento del 2026-11-14 (vedi CLAUDE.md, "Dependency upgrades"): la CLI di `prisma` (si chiude solo con Prisma 7, una major) e gli strumenti di sviluppo (Nx, Angular CLI, Capacitor CLI). Non finiscono nel codice pubblicato; `npm audit` le elenca.
+- Vulnerabilita' note rimaste dopo l'aggiornamento del 2026-12-07 (vedi CLAUDE.md, "Dependency upgrades"): 75 segnalazioni, tutte negli strumenti di sviluppo tranne le 4 della CLI di `prisma`. Si chiudono solo con aggiornamenti di major, ognuno da fare a parte: Nx 24, Angular 21 / Ionic 9, Capacitor 9 (anche per gli store, punto 6), Prisma 7. `npm audit` le elenca.
+- Prettier 2 → 3: finche' resta alla 2, `@nestjs/schematics` deve stare alla 11.0.x (la 11.1 vuole prettier 3 e fa fallire `npm ci`). Il passaggio cambia la formattazione.
+- Override `nx` → `axios` / `follow-redirects` in `package.json`: toglierli quando Nx smette di fissare versioni vulnerabili.
 - I vincoli fra progetti Nx non sono applicati: `depConstraints` in `eslint.config.mjs` permette tutto (`'*'` → `['*']`) e nessun progetto ha `tags`, quindi nulla impedisce a `splitFront` di importare `splitBack`.
 - `package.json`: `workspaces` elenca `splitBack-e2e`, che non esiste.
 - `data-access/` non e' importato da nessuno: i tipi sono duplicati a mano fra frontend e backend.

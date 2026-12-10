@@ -63,3 +63,7 @@ test-output
 .playwright-mcp
 splitBack/prisma/users.example.json
 splitBack/prisma/noteUploadUser
+
+.claude/worktrees
+.nx/polygraph
+.nx/self-healing

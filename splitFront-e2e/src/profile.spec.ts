@@ -15,7 +15,9 @@ test('cambio nickname dal Profilo: regole, nickname già usato, salvataggio', as
 
   await visible(page.getByRole('button', { name: /NonnaPapera/ })).click();
   const modal = topModal(page);
-  const input = modal.getByRole('textbox', { name: t('profile.nickname') });
+  // disabled: false esclude la copia disabilitata dell'input (`cloned-input`) che lo
+  // scroll assist di Ionic aggiunge per un attimo quando il campo prende il focus.
+  const input = modal.getByRole('textbox', { name: t('profile.nickname'), disabled: false });
   const save = modal.getByRole('button', { name: t('profile.save') });
   const rules = { min: 5, max: 20 };
 

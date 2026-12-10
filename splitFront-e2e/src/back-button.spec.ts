@@ -70,5 +70,7 @@ test('salvare e aprire una pagina subito dopo non rompe la cronologia', async ({
 
   await page.goBack();
   await expect(page).toHaveURL(/\/tabs\/groups$/);
-  await expect(visible(page.getByText('Gita col tasto indietro'))).toBeVisible();
+  // Un heading, non getByText: durante l'animazione del back il titolo del gruppo
+  // (ion-title, non un heading) e' ancora visibile insieme alla riga della lista.
+  await expect(visible(page.getByRole('heading', { name: 'Gita col tasto indietro' }))).toBeVisible();
 });

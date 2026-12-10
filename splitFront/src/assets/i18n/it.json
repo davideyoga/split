@@ -2,7 +2,8 @@
   "common": {
     "loading": "Caricamento…",
     "deleted-user": "Utente eliminato",
-    "rate-limited": "Troppe richieste: aspetta un minuto e riprova."
+    "rate-limited": "Troppe richieste: aspetta un minuto e riprova.",
+    "retry": "Riprova"
   },
   "expense-form": {
     "title-new": "Nuova spesa",
@@ -81,6 +82,7 @@
     "segment-person": "Persona",
     "segment-group": "Gruppo",
     "no-groups": "Non fai ancora parte di nessun gruppo",
+    "groups-load-error": "Impossibile caricare i tuoi gruppi. Controlla la connessione e riprova.",
     "search-hint-contacts": "Per aggiungere qualcun altro scrivi il nickname esatto o l'email e tocca Cerca.",
     "contacts": "Persone con cui dividi le spese",
     "rate-limited": "Troppe ricerche: aspetta qualche minuto e riprova."
@@ -321,6 +323,7 @@
     "leave": "Esci dal gruppo",
     "leave-confirm": "Uscire da “{{group}}”?",
     "leave-message": "Non ne vedrai più le spese. Le spese in cui sei restano, e con loro i saldi.",
+    "leave-message-last": "Sei l'ultimo membro, quindi il gruppo verrà eliminato insieme al suo link d'invito. Le sue spese restano fra le persone che ne fanno parte, e con loro i saldi.",
     "left": "Non fai più parte del gruppo",
     "segment-mine": "I miei gruppi",
     "segment-requests": "Richieste",

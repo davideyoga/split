@@ -25,7 +25,7 @@ L'esito compare accanto al commit su GitHub: ✓ verde, ✗ rossa (con una mail)
 
 ## Collegamento con Render (da fare a mano)
 
-Da sola la CI avvisa ma non ferma niente: Render fa il deploy di ogni push su `test`. Per farla diventare una barriera, in **Render → servizio → Settings → Build & Deploy → Auto-Deploy** scegliere **"After CI Checks Pass"**, sia per il backend sia per lo static site. Da quel momento Render aspetta il ✓ di GitHub, e con una ✗ resta online la versione precedente.
+**Impostato il 2026-12-10** su backend e static site. Da sola la CI avvisa ma non ferma niente: Render fa il deploy di ogni push su `test`. Per farla diventare una barriera, in **Render → servizio → Settings → Build & Deploy → Auto-Deploy** scegliere **"After CI Checks Pass"**, sia per il backend sia per lo static site. Da quel momento Render aspetta il ✓ di GitHub, e con una ✗ resta online la versione precedente.
 
 ## Costo
 

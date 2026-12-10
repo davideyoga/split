@@ -14,6 +14,7 @@ import {
   IonSegment,
   IonSegmentButton,
   IonSpinner,
+  IonText,
   IonTitle,
   IonToolbar,
   ModalController,
@@ -58,6 +59,7 @@ export interface ParticipantSelection {
     IonSegment,
     IonSegmentButton,
     IonSpinner,
+    IonText,
     IonTitle,
     IonToolbar,
   ],
@@ -92,6 +94,7 @@ export class SelectParticipantComponent implements OnInit {
 
   groups: Group[] = [];
   groupsLoading = false;
+  groupsError = false;
   private groupsLoaded = false;
 
   ngOnInit() {
@@ -119,14 +122,28 @@ export class SelectParticipantComponent implements OnInit {
     const value = (event as CustomEvent<{ value?: SelectMode }>).detail.value;
     this.mode = value ?? 'person';
 
-    if (this.mode === 'group' && !this.groupsLoaded) {
-      this.groupsLoading = true;
-      this.groupService.getMyGroups().subscribe((groups) => {
+    if (this.mode === 'group' && !this.groupsLoaded && !this.groupsLoading) {
+      this.loadGroups();
+    }
+  }
+
+  // I gruppi si caricano al primo passaggio sul segmento "Gruppo". Se la
+  // chiamata fallisce si mostra l'errore con "Riprova" (mai "nessun gruppo"),
+  // e tornare sul segmento riprova anche lui.
+  loadGroups() {
+    this.groupsLoading = true;
+    this.groupsError = false;
+    this.groupService.getMyGroups().subscribe({
+      next: (groups) => {
         this.groups = groups;
         this.groupsLoading = false;
         this.groupsLoaded = true;
-      });
-    }
+      },
+      error: () => {
+        this.groupsLoading = false;
+        this.groupsError = true;
+      },
+    });
   }
 
   // Ricerca esatta per nickname o email, solo col bottone Cerca (o Invio):

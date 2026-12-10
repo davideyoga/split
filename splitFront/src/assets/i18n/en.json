@@ -2,7 +2,8 @@
   "common": {
     "loading": "Loading…",
     "deleted-user": "Deleted user",
-    "rate-limited": "Too many requests: wait a minute and try again."
+    "rate-limited": "Too many requests: wait a minute and try again.",
+    "retry": "Try again"
   },
   "expense-form": {
     "title-new": "New expense",
@@ -81,6 +82,7 @@
     "segment-person": "Person",
     "segment-group": "Group",
     "no-groups": "You don't belong to any group yet",
+    "groups-load-error": "Couldn't load your groups. Check your connection and try again.",
     "search-hint-contacts": "To add someone else, type their exact nickname or email and tap Search.",
     "contacts": "People you split with",
     "rate-limited": "Too many searches: wait a few minutes and try again."
@@ -321,6 +323,7 @@
     "leave": "Leave group",
     "leave-confirm": "Leave “{{group}}”?",
     "leave-message": "You won't see its expenses any more. The expenses you are in stay, and so do their balances.",
+    "leave-message-last": "You are the last member, so the group will be deleted, together with its invite link. Its expenses stay, shared among the people in them, and so do their balances.",
     "left": "You left the group",
     "segment-mine": "My groups",
     "segment-requests": "Requests",

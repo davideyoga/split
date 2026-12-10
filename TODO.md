@@ -12,12 +12,11 @@ Ordine delle sezioni = ordine in cui affrontarle (revisione del 2026-12-07).
 
 ### Backend (`splitBack`)
 
-- [group.service.ts:26](splitBack/src/app/group/group.service.ts#L26) — permessi gruppo: oggi qualsiasi membro puo' rinominare il gruppo, creare o revocare il link d'invito, invitare persone (e annullarne gli inviti) e rimuovere membri. Prima della beta aggiungere `Group.createdById` (owner) e limitare le mutazioni all'owner. (Anche sotto, in "Prima della beta".)
+- [group.service.ts:27](splitBack/src/app/group/group.service.ts#L27) — permessi gruppo: oggi qualsiasi membro puo' rinominare il gruppo, creare o revocare il link d'invito, invitare persone (e annullarne gli inviti) e rimuovere membri. Prima della beta aggiungere `Group.createdById` (owner) e limitare le mutazioni all'owner. (Anche sotto, in "Prima della beta".)
 
 
 ## 1. Bug riscontrati durante l'alpha (subito)
-- [group.service.ts:16](splitFront/src/app/services/group.service.ts#L16) — `getMyGroups` trasforma ogni errore in `[]`: se il caricamento fallisce si legge "nessun gruppo" invece di un errore.
-- [group.service.ts:94](splitBack/src/app/group/group.service.ts#L94) — gruppo orfano: `removeMember` lascia uscire anche l'ultimo membro, e il gruppo resta nel DB senza che nessuno possa piu' accedervi. La cancellazione dell'account elimina gia' i gruppi rimasti vuoti: riusare la stessa regola.
+- (nessuno)
 
 
 ## 2. Prima di impostare `AUTH_SIGN_UP=open` in produzione
@@ -28,14 +27,13 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 
 
 ## 3. Prima della beta: fiducia nei dati
-- Owner del gruppo: vedi il TODO di [group.service.ts:26](splitBack/src/app/group/group.service.ts#L26) sopra.
+- Owner del gruppo: vedi il TODO di [group.service.ts:27](splitBack/src/app/group/group.service.ts#L27) sopra.
 - Storico delle modifiche alle spese (alzato da bassa a media il 2026-12-07): qualsiasi partecipante puo' modificare o eliminare una spesa, l'eliminazione e' definitiva e non resta traccia di chi l'ha fatto. E' la prima cosa da aggiungere se i tester contestano delle modifiche.
 - Nickname liberati da un rename: oggi un nickname appena lasciato puo' essere preso subito da un altro utente, e chi cerca il vecchio nome aggiunge alla spesa la persona sbagliata. Possibili rimedi: riservare per qualche settimana i nickname liberati, o un limite di cambi. Restano possibili anche i nickname simili (`Pippo`/`Pipp0`/`Pip.po`). Vedi CLAUDE.md, "Nickname".
 - Segmento Saldi del gruppo e rimborsi: e' calcolato solo sulle spese del gruppo e ignora i `Settlement` (non hanno gruppo), quindi dopo un "Settle up" il gruppo mostra ancora il debito. Rimedio previsto in CLAUDE.md ("Settlements"): rinominare o togliere il segmento, non mettere i gruppi sui rimborsi.
 
 
 ## 4. Rete di sicurezza operativa
-- CI: il workflow c'e' (`.github/workflows/ci.yml`, vedi [doc/CI.md](doc/CI.md)), ma non e' ancora stato provato su GitHub. Da fare: primo push e correzione di quello che fallisce; poi su Render "Auto-Deploy: After CI Checks Pass" per backend e static site, altrimenti una CI rossa non ferma il deploy.
 - Notifiche push su iPhone: su Android funzionano (provato il 2026-12-07), su iOS no. Da capire dove si blocca: stato dell'interruttore nel Profilo, eventuale `Push non consegnata (403)` nel log di Render (`VAPID_SUBJECT` non accettato da Apple), permessi in Impostazioni → Notifiche.
 - Nessun monitoraggio degli errori in produzione: un invio fallito del codice di login (`MailService`, non atteso) o il DB irraggiungibile (`PrismaService` ingoia l'errore di `$connect()`) si vedono solo nel log di Render.
 

@@ -137,9 +137,12 @@ export class GroupSettingsPage implements OnInit {
   }
 
   async confirmLeave() {
+    // L'ultimo membro che esce cancella il gruppo (le spese restano senza
+    // gruppo): il backend lo fa da solo, qui lo si dice prima.
+    const last = (this.group?.members.length ?? 0) <= 1;
     const alert = await this.alertCtrl.create({
       header: this.translate.instant('groups.leave-confirm', { group: this.group?.name ?? '' }),
-      message: this.translate.instant('groups.leave-message'),
+      message: this.translate.instant(last ? 'groups.leave-message-last' : 'groups.leave-message'),
       buttons: [
         { text: this.translate.instant('groups.cancel'), role: 'cancel' },
         { text: this.translate.instant('groups.leave'), role: 'destructive' },

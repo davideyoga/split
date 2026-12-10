@@ -106,6 +106,15 @@
       <div class="ion-text-center ion-padding">
         <ion-spinner name="crescent" color="primary"></ion-spinner>
       </div>
+    } @else if (groupsError) {
+      <div class="ion-text-center ion-padding" role="alert">
+        <ion-text color="danger">
+          <p>{{ 'select-participant.groups-load-error' | translate }}</p>
+        </ion-text>
+        <ion-button fill="outline" (click)="loadGroups()">
+          {{ 'common.retry' | translate }}
+        </ion-button>
+      </div>
     } @else if (groups.length === 0) {
       <ion-list>
         <ion-item>

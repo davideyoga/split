@@ -50,6 +50,7 @@ export const USERS = {
   pico: 'pico@disney.test',
   bumbum: 'bumbum@disney.test',
   lupetto: 'lupetto@disney.test',
+  battiscopa: 'battiscopa@disney.test',
 } as const;
 
 export interface Session {

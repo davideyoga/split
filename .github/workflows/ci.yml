@@ -1,0 +1,92 @@
+# CI di Split (2026-12-07). Spiegazione e decisioni in doc/CI.md.
+#
+# Due job in parallelo a ogni push su dev/test/main e a ogni pull request:
+# - check: type check, lint, Jest, build (pochi minuti);
+# - e2e:   la suite Playwright contro un Postgres usa e getta.
+# Render fa il deploy del branch `test` solo se entrambi sono verdi
+# ("Auto-Deploy: After CI Checks Pass" nel pannello di Render).
+
+name: CI
+
+on:
+  push:
+    branches: [dev, test, main]
+  pull_request:
+
+# Un push nuovo sullo stesso branch annulla la run precedente ancora in corso.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Il workflow legge il codice e basta: nessun permesso di scrittura sul repo.
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22.21.1' # la stessa di Render (doc/DECISIONI_HOSTING.md)
+  NX_NO_CLOUD: 'true'
+  NX_DAEMON: 'false'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Le action sono fissate a un commit (SHA), non a un tag: un tag si puo'
+      # spostare, un commit no. Il commento dice la versione.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate --schema=splitBack/prisma/schema.prisma
+      - run: npx tsc --noEmit
+      - run: npx nx lint splitFront
+      - run: npx nx lint splitFront-e2e
+      - run: npx eslint splitBack/src # splitBack non ha un target lint
+      - run: npx nx test splitFront
+      - run: npx nx test @split/splitBack
+      - run: npx nx build splitFront # configurazione production, come su Render
+      - run: npx nx build splitBack
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Postgres solo per questa run, buttato alla fine. prepare-db.mts ci crea
+      # split-db-e2e, applica le migrazioni e il seed.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: split-db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valori finti, validi solo qui: nessun segreto vero e mai il DB di Neon.
+      DATABASE_URL: postgresql://admin:ci-only-password@localhost:5432/split-db
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789-abcdefghijklmnopqrstuvwxyz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate --schema=splitBack/prisma/schema.prisma
+      - run: npx playwright install --with-deps chromium
+      - run: npx nx e2e splitFront-e2e
+      # Se qualcosa fallisce, report HTML, screenshot e trace restano scaricabili
+      # per 14 giorni dalla pagina della run (sezione "Artifacts").
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: splitFront-e2e/test-output/playwright/
+          retention-days: 14

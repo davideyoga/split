@@ -42,6 +42,10 @@ export default defineConfig({
   // I file di test girano in parallelo (ognuno usa utenti suoi, vedi
   // support/session.ts); i test dentro un file in ordine.
   fullyParallel: false,
+  // In CI un test che fallisce viene ritentato fino a 2 volte: se poi passa
+  // risulta "flaky" nel report, non blocca il deploy ma resta visibile.
+  // In locale nessun retry, cosi' l'instabilita' si vede subito.
+  retries: process.env['CI'] ? 2 : 0,
   use: {
     baseURL: WEB_URL,
     locale: 'en-US',

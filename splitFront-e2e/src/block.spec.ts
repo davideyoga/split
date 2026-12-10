@@ -139,3 +139,55 @@ test('esci dal gruppo dalle impostazioni', async ({ page }) => {
     'Paperetta',
   ]);
 });
+
+test('l\'ultimo che esce cancella il gruppo: le spese restano, il link non funziona piu\'', async ({ page }) => {
+  const zapotec = await apiLogin(page.request, USERS.zapotec);
+  const gongoro = await loginAs(page, USERS.gongoro);
+  const group = await createGroup(page.request, gongoro, 'Rifugio', [zapotec]);
+  const expense = await createExpense(page.request, gongoro, {
+    amount: 30,
+    description: 'Legna',
+    groupPublicId: group.publicId,
+  });
+
+  // Esce Zapotec; poi Gongoro, rimasto solo, crea un nuovo link.
+  const left = await page.request.delete(
+    `${API_URL}/group/${group.publicId}/members/${zapotec.user.publicId}`,
+    auth(zapotec),
+  );
+  expect(left.ok()).toBeTruthy();
+  const tokenResponse = await page.request.post(`${API_URL}/group/${group.publicId}/invite`, {
+    ...auth(gongoro),
+    data: { expiresInDays: 30 },
+  });
+  const { token } = (await tokenResponse.json()) as { token: string };
+
+  // L'avviso dice che il gruppo verra' eliminato.
+  await page.goto(`/tabs/groups/${group.publicId}/settings`);
+  await visible(page.getByRole('button', { name: t('groups.leave') })).click();
+  await expect(page.locator('ion-alert')).toContainText(t('groups.leave-message-last'));
+  await page.locator('ion-alert').getByRole('button', { name: t('groups.leave') }).click();
+  await expect(toast(page, t('groups.left'))).toBeVisible();
+  await expect(page).toHaveURL(/\/tabs\/groups$/);
+
+  // Il gruppo non c'e' piu', e il suo link non fa entrare nessuno.
+  expect((await page.request.get(`${API_URL}/group/${group.publicId}`, auth(gongoro))).status()).toBe(404);
+  const preview = await page.request.post(`${API_URL}/invite/preview`, { data: { token } });
+  expect(preview.status()).toBe(404);
+  expect(((await preview.json()) as { code: string }).code).toBe('INVITE_NOT_FOUND');
+
+  // La spesa resta a entrambi, senza gruppo e con le stesse quote.
+  for (const session of [gongoro, zapotec]) {
+    const response = await page.request.get(`${API_URL}/expense/${expense.publicId}`, auth(session));
+    expect(response.ok()).toBeTruthy();
+    const body = (await response.json()) as {
+      group: unknown;
+      expenseContributions: { share: string; user: { nickName: string } }[];
+    };
+    expect(body.group).toBeNull();
+    expect(body.expenseContributions.map((c) => [c.user.nickName, Number(c.share)]).sort()).toEqual([
+      ['Gongoro', 15],
+      ['Zapotec', 15],
+    ]);
+  }
+});

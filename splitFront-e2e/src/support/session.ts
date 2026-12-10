@@ -51,6 +51,8 @@ export const USERS = {
   bumbum: 'bumbum@disney.test',
   lupetto: 'lupetto@disney.test',
   battiscopa: 'battiscopa@disney.test',
+  gongoro: 'gongoro@disney.test',
+  zapotec: 'zapotec@disney.test',
 } as const;
 
 export interface Session {

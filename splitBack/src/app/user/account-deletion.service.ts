@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { deleteEmptyGroups } from '../group/empty-groups';
 import { PrismaService } from '../prisma/prisma.service';
 import { DELETED_NICKNAME_PREFIX } from './nickname';
 
@@ -127,16 +128,7 @@ export class AccountDeletionService {
         // Un gruppo rimasto senza membri non lo apre piu' nessuno. Le sue spese
         // ancora vive (un partecipante aggiunto a mano, non membro) restano
         // come spese senza gruppo: i saldi non cambiano.
-        const emptied = await tx.group.findMany({
-          where: { id: { in: myGroupIds }, usersOnGroup: { none: {} } },
-          select: { id: true },
-        });
-        const emptiedIds = emptied.map((g) => g.id);
-        await tx.expense.updateMany({
-          where: { groupId: { in: emptiedIds } },
-          data: { groupId: null },
-        });
-        await tx.group.deleteMany({ where: { id: { in: emptiedIds } } });
+        await deleteEmptyGroups(tx, myGroupIds);
       },
       { timeout: DELETION_TRANSACTION_TIMEOUT_MS },
     );

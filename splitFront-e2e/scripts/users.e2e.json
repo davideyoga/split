@@ -40,5 +40,7 @@
   { "email": "pico@disney.test", "nickName": "Pico.Paperis" },
   { "email": "bumbum@disney.test", "nickName": "BumBum" },
   { "email": "lupetto@disney.test", "nickName": "Lupetto" },
-  { "email": "battiscopa@disney.test", "nickName": "Battiscopa" }
+  { "email": "battiscopa@disney.test", "nickName": "Battiscopa" },
+  { "email": "gongoro@disney.test", "nickName": "Gongoro" },
+  { "email": "zapotec@disney.test", "nickName": "Zapotec" }
 ]

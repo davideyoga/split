@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { Group } from '../models/group.model';
@@ -13,13 +12,10 @@ export class GroupService {
   private baseUrl = environment.apiUrl;
   private http = inject(HttpClient);
 
+  // Niente catchError -> of([]): un errore deve arrivare al chiamante, che
+  // mostra "impossibile caricare" invece di "nessun gruppo".
   getMyGroups(): Observable<Group[]> {
-    return this.http.get<Group[]>(`${this.baseUrl}/group`).pipe(
-      catchError((err) => {
-        console.error('Errore durante il caricamento dei gruppi', err);
-        return of([] as Group[]);
-      }),
-    );
+    return this.http.get<Group[]>(`${this.baseUrl}/group`);
   }
 
   getGroup(publicId: string): Observable<Group> {

@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { NotificationService } from '../notification/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGroupDto } from './dto/create-group.dto';
+import { deleteEmptyGroups } from './empty-groups';
 import { UpdateGroupDto } from './dto/update-group.dto';
 
 // Ogni risposta espone i membri come utenti "leggeri" (publicId + nickName),
@@ -108,12 +109,22 @@ export class GroupService {
     // Non tocca le ExpenseContribution storiche: le spese passate restano
     // intatte. Le notifiche su questo gruppo invece spariscono: chi esce non
     // lo puo' piu' aprire.
-    await this.prisma.$transaction(async (tx) => {
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      // Lock sulla riga del gruppo: due ultimi membri che escono insieme
+      // vedrebbero ciascuno l'altro ancora dentro, e il gruppo resterebbe
+      // vuoto. Cosi' il secondo aspetta il primo e vede il gruppo svuotato.
+      await tx.$queryRaw`SELECT id FROM "Group" WHERE id = ${group.id} FOR UPDATE`;
       await tx.userOnGroup.deleteMany({
         where: { groupId: group.id, userId: target.id },
       });
       await this.notificationService.forgetGroup(tx, target.id, group.id);
+      // Uscito l'ultimo membro, il gruppo sparisce (con link e richieste) e
+      // le sue spese restano senza gruppo.
+      return (await deleteEmptyGroups(tx, [group.id])).length > 0;
     });
+    if (deleted) {
+      return this.toResponse({ ...group, usersOnGroup: [] });
+    }
 
     // Ricarica per id, senza ripassare da assertMember (come faceva findOne):
     // chi ha tolto se stesso non e' piu' membro e riceveva un 403 su

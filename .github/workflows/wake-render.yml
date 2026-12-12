@@ -1,0 +1,105 @@
+# Risveglio del backend gratuito su Render (2026-12-12).
+#
+# Il ping esterno (cron-job.org / UptimeRobot) tiene sveglio il servizio, ma
+# non riesce a svegliarlo: con il servizio addormentato Render risponde alle
+# richieste semplici con 503 (x-render-routing: hibernate-wake-error) e avvia
+# il server solo quando la pagina di risveglio viene aperta da un browser.
+# Questo workflow apre l'API con Chrome headless e aspetta che risponda 200.
+# Dopo, il ping la tiene sveglia.
+#
+# - Gira solo dal branch di default (main): GitHub esegue gli `schedule` solo da li'.
+# - Usa il Chrome gia' installato sul runner (channel: 'chrome'), quindi nessun
+#   download del browser: installa solo playwright-core.
+# - Su un repo pubblico GitHub disattiva gli `schedule` dopo 60 giorni senza
+#   attivita' sul repo: se smette di girare, riattivarlo dalla tab Actions.
+# - Non serve piu' con Render Starter (l'istanza non si spegne).
+
+name: Wake Render
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # ogni 30 minuti (GitHub puo' ritardare di qualche minuto)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wake-render
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WAKE_URL: https://split-eued.onrender.com/api
+      WAKE_TIMEOUT_MS: '150000'
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Installa playwright-core
+        run: |
+          mkdir -p /tmp/wake && cd /tmp/wake
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright-core@1
+
+      - name: Sveglia il backend
+        working-directory: /tmp/wake
+        run: |
+          cat > wake.cjs <<'EOF'
+          const { chromium } = require('playwright-core');
+
+          const url = process.env.WAKE_URL;
+          const deadline = Date.now() + Number(process.env.WAKE_TIMEOUT_MS);
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+          // Controllo senza browser: 200 con { message: 'Hello API' } = sveglio.
+          async function isAwake() {
+            try {
+              const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+              const body = await res.text();
+              console.log(`fetch: ${res.status} ${res.headers.get('x-render-routing') ?? ''}`);
+              return res.ok && body.includes('Hello API');
+            } catch (err) {
+              console.log(`fetch: ${err.message}`);
+              return false;
+            }
+          }
+
+          (async () => {
+            if (await isAwake()) {
+              console.log('Gia\' sveglio, niente da fare.');
+              return;
+            }
+
+            const browser = await chromium.launch({ channel: 'chrome', headless: true });
+            const page = await browser.newPage();
+            try {
+              // La pagina di risveglio di Render gira nel browser e avvia il servizio.
+              await page.goto(url, { waitUntil: 'load', timeout: 60000 }).catch((e) => console.log(`goto: ${e.message}`));
+
+              let lastLoad = Date.now();
+              while (Date.now() < deadline) {
+                if (await isAwake()) {
+                  console.log('Sveglio.');
+                  return;
+                }
+                // La pagina di risveglio di solito si aggiorna da sola; se dopo
+                // 45 s il servizio non risponde ancora, la riapro.
+                if (Date.now() - lastLoad > 45000) {
+                  await page.reload({ waitUntil: 'load', timeout: 60000 }).catch((e) => console.log(`reload: ${e.message}`));
+                  lastLoad = Date.now();
+                }
+                await sleep(10000);
+              }
+              console.error(`Il backend non risponde dopo ${process.env.WAKE_TIMEOUT_MS} ms.`);
+              process.exitCode = 1;
+            } finally {
+              await browser.close();
+            }
+          })();
+          EOF
+          node wake.cjs

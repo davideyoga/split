@@ -1,0 +1,62 @@
+@if (history().length > 0) {
+  <ion-list-header>
+    <ion-label>{{ 'expense-history.title' | translate }}</ion-label>
+  </ion-list-header>
+  <ion-list lines="none">
+    @for (entry of history(); track entry.publicId) {
+      <ion-item>
+        <div slot="start" class="avatar initial" aria-hidden="true">{{ initial(entry.actor.nickName) }}</div>
+        <ion-label class="ion-text-wrap">
+          <h2>
+            {{ entry.actor.nickName | userName }}
+            @if (entry.actor.publicId === mePublicId) {
+              ({{ 'expense-detail.you' | translate }})
+            }
+          </h2>
+          <p>{{ entry.createdDate | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <ul>
+            @if (entry.changes.amountCents; as amount) {
+              <li>
+                {{ 'expense-history.amount' | translate: { from: (amount.from | money: currency()), to: (amount.to | money: currency()) } }}
+              </li>
+            }
+            @if (entry.changes.description) {
+              <li>{{ 'expense-history.description' | translate }}</li>
+            }
+            @if (entry.changes.day; as day) {
+              <li>{{ 'expense-history.date' | translate: { from: formatDay(day.from), to: formatDay(day.to) } }}</li>
+            }
+            @if (entry.changes.paidBy; as paidBy) {
+              <li>
+                {{ 'expense-history.paid-by' | translate: { from: (paidBy.from.nickName | userName), to: (paidBy.to.nickName | userName) } }}
+              </li>
+            }
+            @if (entry.changes.group; as group) {
+              <li>{{ 'expense-history.group' | translate: { from: groupName(group.from), to: groupName(group.to) } }}</li>
+            }
+            @if (entry.changes.category; as category) {
+              <li>
+                {{ 'expense-history.category' | translate: { from: categoryName(category.from), to: categoryName(category.to) } }}
+              </li>
+            }
+            @for (person of entry.changes.added; track person.user.publicId) {
+              <li>
+                {{ 'expense-history.added' | translate: { name: (person.user.nickName | userName), amount: (person.cents | money: currency()) } }}
+              </li>
+            }
+            @for (person of entry.changes.removed; track person.user.publicId) {
+              <li>
+                {{ 'expense-history.removed' | translate: { name: (person.user.nickName | userName), amount: (person.cents | money: currency()) } }}
+              </li>
+            }
+            @for (person of entry.changes.shares; track person.user.publicId) {
+              <li>
+                {{ 'expense-history.share' | translate: { name: (person.user.nickName | userName), from: (person.from | money: currency()), to: (person.to | money: currency()) } }}
+              </li>
+            }
+          </ul>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+}

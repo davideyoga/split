@@ -65,7 +65,11 @@
         <ion-label>{{ 'expense-form.split-with' | translate }}</ion-label>
         <ion-note slot="end">
           @if (selectedGroup) {
-            {{ selectedGroup.name }} · {{ payerCandidates.length }}
+            @if (payerCandidates.length < peopleCount) {
+              {{ selectedGroup.name }} · {{ 'expense-form.people-of' | translate: { count: payerCandidates.length, total: peopleCount } }}
+            } @else {
+              {{ selectedGroup.name }} · {{ payerCandidates.length }}
+            }
           } @else if (participants.length > 0) {
             {{ 'expense-form.people-count' | translate: { count: payerCandidates.length } }}
           } @else {
@@ -91,6 +95,32 @@
             }
           </div>
         </ion-item>
+      }
+      <!-- CHI LA DIVIDE: i membri del gruppo, tutti con la spunta in una spesa
+           nuova, solo chi c'era gia' in modifica. -->
+      @if (groupPeople.length > 1) {
+        <div class="group-people" role="group" aria-labelledby="who-shares">
+          <p id="who-shares">{{ 'expense-form.who-shares' | translate }}</p>
+          @for (person of groupPeople; track person.publicId) {
+            @let reason = lockedReason(person);
+            <ion-item lines="none">
+              <ion-checkbox
+                labelPlacement="end"
+                justify="start"
+                [class.locked]="reason"
+                [checked]="isIncluded(person)"
+                [disabled]="reason !== null"
+                [helperText]="reason ? (reason | translate) : undefined"
+                (ionChange)="onMemberToggle(person, $event)"
+              >
+                {{ person.nickName | userName }}
+                @if (person.publicId === mePublicId) {
+                  ({{ 'expense-form.you' | translate }})
+                }
+              </ion-checkbox>
+            </ion-item>
+          }
+        </div>
       }
 
       <!-- PAGATA DA: il creatore e' il default. Con un solo candidato (nessun

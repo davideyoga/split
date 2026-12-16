@@ -12,7 +12,9 @@ export type NotificationType =
   | 'EXPENSE_UPDATED'
   // Qualcuno ti ha tolto da una spesa: istantanea in `params`.
   | 'EXPENSE_REMOVED'
-  // Qualcuno ha eliminato una spesa in cui eri: istantanea in `params`.
+  // Qualcuno ha eliminato una spesa in cui eri, o (con `groupId`) una spesa di
+  // un gruppo di cui fai parte e in cui non avevi una quota: istantanea in
+  // `params`.
   | 'EXPENSE_DELETED'
   // Qualcuno ti ha messo in un gruppo. Non si crea piu' (dal 2026-11-07 nei
   // gruppi si entra solo col link), ma le righe vecchie restano.

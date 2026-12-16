@@ -53,6 +53,13 @@ export const USERS = {
   battiscopa: 'battiscopa@disney.test',
   gongoro: 'gongoro@disney.test',
   zapotec: 'zapotec@disney.test',
+  malachia: 'malachia@disney.test',
+  sgrizzo: 'sgrizzo@disney.test',
+  dinamite: 'dinamite@disney.test',
+  bubbo: 'bubbo@disney.test',
+  brontolo: 'brontolo@disney.test',
+  cucciolo: 'cucciolo@disney.test',
+  mammolo: 'mammolo@disney.test',
 } as const;
 
 export interface Session {
@@ -104,6 +111,8 @@ export async function createExpense(
     description?: string;
     participantPublicIds?: string[];
     groupPublicId?: string;
+    // Quali membri del gruppo dividono la spesa; senza, tutti.
+    groupMemberPublicIds?: string[];
     paidByPublicId?: string;
     shares?: { userPublicId: string; share: number }[];
     // 'YYYY-MM-DD'; senza, il server usa la sua data di oggi.

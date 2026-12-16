@@ -26,7 +26,9 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { addIcons } from 'ionicons';
 import { createOutline, receiptOutline, trashOutline } from 'ionicons/icons';
 
+import { ExpenseHistoryComponent } from '../../components/expense-history/expense-history.component';
 import { CATEGORY_ICONS, isSmartSplit } from '../../models/category.model';
+import { ExpenseChange } from '../../models/expense-change.model';
 import { User } from '../../models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
@@ -53,6 +55,7 @@ import { isDeletedNickname } from '../../utils/nickname';
     UserNamePipe,
     AmountPipe,
     CommonModule,
+    ExpenseHistoryComponent,
     TranslatePipe,
     IonBackButton,
     IonButton,
@@ -84,6 +87,8 @@ export class ExpenseDetailPage implements OnInit {
   expense: ExpenseListItem | null = null;
   loadError = false;
   notFound = false;
+  history: ExpenseChange[] = [];
+  historyError = false;
 
   groupPublicId = '';
   backHref = '/tabs/activity';
@@ -114,7 +119,10 @@ export class ExpenseDetailPage implements OnInit {
 
   private loadExpense(publicId: string) {
     this.expenseService.get(publicId).subscribe({
-      next: (expense) => this.setExpense(expense),
+      next: (expense) => {
+        this.setExpense(expense);
+        this.loadHistory(publicId);
+      },
       // 404 = eliminata (o link sbagliato), 403 = non piu' visibile a me
       // (es. tolto dalla spesa da un'altra modifica): per l'utente e' lo stesso.
       error: (err: HttpErrorResponse) => {
@@ -124,6 +132,15 @@ export class ExpenseDetailPage implements OnInit {
           this.loadError = true;
         }
       },
+    });
+  }
+
+  // A parte dalla spesa: se non arriva, il dettaglio resta comunque leggibile.
+  private loadHistory(publicId: string) {
+    this.historyError = false;
+    this.expenseService.history(publicId).subscribe({
+      next: (history) => (this.history = history),
+      error: () => (this.historyError = true),
     });
   }
 
@@ -144,11 +161,13 @@ export class ExpenseDetailPage implements OnInit {
     });
     await modal.present();
 
-    // La modale restituisce la spesa aggiornata dal PATCH: nessun ricaricamento.
+    // La modale restituisce la spesa aggiornata dal PATCH: si ricarica solo lo
+    // storico, che ha una riga in piu'.
     // Le liste sotto si aggiornano da sole al ritorno (ionViewWillEnter).
     const { data, role } = await modal.onWillDismiss<ExpenseListItem>();
     if (role === 'updated' && data) {
       this.setExpense(data);
+      this.loadHistory(data.publicId);
     }
   }
 

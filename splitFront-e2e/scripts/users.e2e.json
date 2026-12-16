@@ -42,5 +42,12 @@
   { "email": "lupetto@disney.test", "nickName": "Lupetto" },
   { "email": "battiscopa@disney.test", "nickName": "Battiscopa" },
   { "email": "gongoro@disney.test", "nickName": "Gongoro" },
-  { "email": "zapotec@disney.test", "nickName": "Zapotec" }
+  { "email": "zapotec@disney.test", "nickName": "Zapotec" },
+  { "email": "malachia@disney.test", "nickName": "Malachia" },
+  { "email": "sgrizzo@disney.test", "nickName": "Sgrizzo" },
+  { "email": "dinamite@disney.test", "nickName": "Dinamite" },
+  { "email": "bubbo@disney.test", "nickName": "Bubbo" },
+  { "email": "brontolo@disney.test", "nickName": "Brontolo" },
+  { "email": "cucciolo@disney.test", "nickName": "Cucciolo" },
+  { "email": "mammolo@disney.test", "nickName": "Mammolo" }
 ]

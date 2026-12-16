@@ -24,6 +24,9 @@ import { ExpenseService } from './expense.service';
 // imposta solo il DB) vengono scartati prima di arrivare al service.
 const validation = new ValidationPipe({ whitelist: true });
 
+// Impostato da SessionAuthGuard.
+type AuthRequest = Request & { user: AuthUser };
+
 @Controller('expense')
 export class ExpenseController {
   constructor(private readonly expenseService: ExpenseService) {}
@@ -47,6 +50,13 @@ export class ExpenseController {
   findOne(@Req() request: Request, @Param('publicId') publicId: string) {
     const user = request['user'] as AuthUser;
     return this.expenseService.findOne(user.publicId, publicId);
+  }
+
+  // Chi ha modificato la spesa, quando e cosa e' cambiato.
+  @Get(':publicId/history')
+  @UseGuards(SessionAuthGuard)
+  findHistory(@Req() request: AuthRequest, @Param('publicId') publicId: string) {
+    return this.expenseService.findHistory(request.user.publicId, publicId);
   }
 
   @Post()

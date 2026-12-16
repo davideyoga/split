@@ -26,7 +26,7 @@ Per qualsiasi domanda o richiesta sulla privacy puoi scrivere a [EMAIL DI CONTAT
 | **Accesso con codice via email** | Il codice di accesso, salvato solo in forma cifrata non reversibile (hash) |
 | **Accesso con Google o Apple** (dove il pulsante è disponibile e solo se scegli di usarlo) | Identificativo del tuo account presso il provider, email, nome, immagine del profilo se presente e il token di accesso firmato dal provider. Il nome serve solo a proporti un nickname, che puoi cambiare. L'immagine viene salvata ma non è usata né mostrata nell'app |
 | **Sessioni** | Token di sessione, indirizzo IP, tipo di browser e dispositivo (user agent), date di creazione e di scadenza |
-| **Spese** | Importo, valuta, data, descrizione, categoria, chi ha pagato, quota di ogni partecipante, eventuale gruppo, chi ha creato la spesa e quando |
+| **Spese** | Importo, valuta, data, descrizione, categoria, chi ha pagato, quota di ogni partecipante, eventuale gruppo, chi ha creato la spesa e quando. Per ogni modifica: chi l'ha fatta, quando, e i valori prima e dopo. Della descrizione registriamo solo che è cambiata, non il testo precedente |
 | **Gruppi** | Nome del gruppo, membri, data di ingresso, link d'invito usato per entrare (del link salviamo solo un'impronta cifrata, non il link stesso) |
 | **Rimborsi** | Chi ha pagato chi, importo, data, nota facoltativa |
 | **Categorie personalizzate** | Nome e aspetto delle categorie che crei |
@@ -69,7 +69,7 @@ Non prendiamo decisioni basate unicamente su un trattamento automatizzato che pr
 **Altri utenti di Split**
 
 - Le **spese solo tue**, senza altri partecipanti e senza gruppo, non sono visibili agli altri utenti.
-- Chi **partecipa a una spesa** con te vede il tuo nickname, la tua quota e tutti i dati della spesa. Può anche modificarla o eliminarla.
+- Chi **partecipa a una spesa** con te vede il tuo nickname, la tua quota e tutti i dati della spesa, comprese le modifiche che hai fatto. Può anche modificarla o eliminarla.
 - I **membri di un gruppo** vedono il tuo nickname e tutte le spese del gruppo, comprese quelle precedenti al loro ingresso.
 - Un **rimborso** è visibile solo alle due persone coinvolte.
 - Chi conosce il tuo **nickname esatto o la tua email esatta** può trovarti nella ricerca e vedere il tuo nickname. Chi cerca con la tua email scopre quindi che hai un account. La ricerca è limitata nel numero di tentativi, e un utente che hai bloccato non ti trova.

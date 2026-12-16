@@ -16,6 +16,33 @@
   padding: 4px 0;
 }
 
+// Chi divide la spesa fra i membri del gruppo. Chi non si puo' togliere resta
+// leggibile: Ionic schiarirebbe anche il nome e il motivo.
+.group-people {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--split-line);
+
+  p {
+    margin: 12px 16px 0;
+    font-size: 13px;
+    color: var(--ion-color-medium);
+  }
+
+  ion-checkbox {
+    width: 100%;
+  }
+
+  // iOS schiarisce tutta la riga, Material solo il testo.
+  ion-checkbox.locked,
+  ion-checkbox.locked::part(label) {
+    opacity: 1;
+  }
+
+  ion-checkbox.locked::part(container) {
+    opacity: 0.6;
+  }
+}
+
 .split-error {
   padding-top: 4px;
   padding-bottom: 4px;

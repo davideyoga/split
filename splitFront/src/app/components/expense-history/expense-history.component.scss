@@ -1,0 +1,19 @@
+// Cerchio con l'iniziale (.avatar) e intestazione sono stili globali (styles.scss).
+:host {
+  display: block;
+}
+
+// In alto, accanto al nome: una modifica puo' avere molte righe.
+.avatar {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+
+ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}

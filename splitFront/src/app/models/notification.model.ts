@@ -2,7 +2,7 @@ import { User } from './user.model';
 
 // Tipi di notifica, gemelli di splitBack/src/app/notification/notification.types.ts.
 // Ognuno ha il suo testo in `notifications.type.<TYPE>` (i rimborsi due, secondo
-// chi ha dato a chi). Un tipo che questa versione dell'app non conosce (backend
+// chi ha dato a chi; le spese eliminate due: con `group` se non avevo una quota). Un tipo che questa versione dell'app non conosce (backend
 // piu' nuovo di una PWA in cache) si mostra con `notifications.type.unknown`.
 export type NotificationType =
   | 'EXPENSE_ADDED'

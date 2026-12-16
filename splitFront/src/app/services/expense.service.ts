@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { ExpenseCategory } from '../models/category.model';
+import { ExpenseChange } from '../models/expense-change.model';
 import { User } from '../models/user.model';
 
 export interface CreateExpensePayload {
@@ -17,6 +18,8 @@ export interface CreateExpensePayload {
   // Chi ha pagato: se omesso il backend usa il creatore della spesa.
   paidByPublicId?: string;
   groupPublicId?: string;
+  // Quali membri del gruppo dividono la spesa. Omesso = tutti.
+  groupMemberPublicIds?: string[];
   categoryPublicId?: string;
   // Divisione diseguale: una quota per contributore, somma = amount.
   // Omessa = divisione equa.
@@ -37,6 +40,8 @@ export interface UpdateExpensePayload {
   participantPublicIds?: string[];
   paidByPublicId?: string;
   groupPublicId?: string | null;
+  // Omesso = i membri che c'erano gia'.
+  groupMemberPublicIds?: string[];
   categoryPublicId?: string | null;
   // `null` = torna alla divisione equa.
   shares?: ExpenseSharePayload[] | null;
@@ -86,6 +91,11 @@ export class ExpenseService {
 
   get(publicId: string): Observable<ExpenseListItem> {
     return this.http.get<ExpenseListItem>(`${this.baseUrl}/expense/${publicId}`);
+  }
+
+  // Le modifiche, dalla piu' recente: le vede chi vede la spesa.
+  history(publicId: string): Observable<ExpenseChange[]> {
+    return this.http.get<ExpenseChange[]>(`${this.baseUrl}/expense/${publicId}/history`);
   }
 
   create(payload: CreateExpensePayload): Observable<unknown> {

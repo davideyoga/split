@@ -188,6 +188,13 @@ function toRow(n: AppNotification, mePublicId: string): NotificationRow {
     case 'EXPENSE_DELETED':
       row.icon = n.type === 'EXPENSE_REMOVED' ? 'remove-circle-outline' : 'trash-outline';
       row.key = `notifications.type.${n.type}`;
+      // Spesa di un mio gruppo in cui non avevo una quota: si dice quale gruppo,
+      // e si apre quello.
+      if (n.type === 'EXPENSE_DELETED' && n.group) {
+        row.key = 'notifications.type.EXPENSE_DELETED_IN_GROUP';
+        row.group = n.group.name;
+        row.link = ['/tabs/groups', n.group.publicId];
+      }
       break;
     // GROUP_ADDED non si crea piu' (si entra solo col link), ma le vecchie restano.
     case 'GROUP_ADDED':

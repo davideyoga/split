@@ -28,7 +28,6 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 
 ## 3. Prima della beta: fiducia nei dati
 - Owner del gruppo: vedi il TODO di [group.service.ts:27](splitBack/src/app/group/group.service.ts#L27) sopra.
-- Storico delle modifiche alle spese (alzato da bassa a media il 2026-12-07): qualsiasi partecipante puo' modificare o eliminare una spesa, l'eliminazione e' definitiva e non resta traccia di chi l'ha fatto. E' la prima cosa da aggiungere se i tester contestano delle modifiche.
 - Nickname liberati da un rename: oggi un nickname appena lasciato puo' essere preso subito da un altro utente, e chi cerca il vecchio nome aggiunge alla spesa la persona sbagliata. Possibili rimedi: riservare per qualche settimana i nickname liberati, o un limite di cambi. Restano possibili anche i nickname simili (`Pippo`/`Pipp0`/`Pip.po`). Vedi CLAUDE.md, "Nickname".
 - Segmento Saldi del gruppo e rimborsi: e' calcolato solo sulle spese del gruppo e ignora i `Settlement` (non hanno gruppo), quindi dopo un "Settle up" il gruppo mostra ancora il debito. Rimedio previsto in CLAUDE.md ("Settlements"): rinominare o togliere il segmento, non mettere i gruppi sui rimborsi.
 

@@ -6,9 +6,8 @@
     <ion-title>{{ expense?.description || ((isSmartSplit(expense) ? 'categories.smart-split' : 'expense-detail.title') | translate) }}</ion-title>
     @if (canEdit) {
       <ion-buttons slot="end">
-        <!-- Le spese della divisione intelligente non si modificano: in modifica
-             il gruppo viene ri-espanso con i membri attuali e le quote di
-             compensazione non avrebbero piu' senso. -->
+        <!-- Le spese della divisione intelligente non si modificano: una
+             sola, ritoccata, cambierebbe i netti dei membri. -->
         @if (!isSmartSplit(expense)) {
           <ion-button (click)="edit()" [attr.aria-label]="'expense-detail.edit' | translate">
             <ion-icon slot="icon-only" name="create-outline"></ion-icon>
@@ -81,7 +80,7 @@
     <ion-list-header>
       <ion-label>{{ 'expense-detail.participants' | translate }}</ion-label>
     </ion-list-header>
-    <ion-list lines="none">
+    <ion-list lines="none" class="participants">
       <!-- Toccando un altro partecipante si puo' bloccarlo. -->
       @for (contribution of expense.expenseContributions; track contribution.id) {
         <ion-item
@@ -108,10 +107,16 @@
       }
     </ion-list>
 
-    <!-- Quando e' stata inserita: la imposta il server, solo in lettura (nel
-         fuso del dispositivo, a differenza del giorno della spesa). -->
+    @if (historyError) {
+      <p class="ion-padding-horizontal">{{ 'expense-history.load-error' | translate }}</p>
+    } @else {
+      <app-expense-history [history]="history" [currency]="expense.currency"></app-expense-history>
+    }
+
+    <!-- Da chi e quando e' stata inserita: lo imposta il server, solo in lettura
+         (nel fuso del dispositivo, a differenza del giorno della spesa). -->
     <p class="created ion-padding-horizontal">
-      <ion-note>{{ 'expense-detail.created' | translate: { date: (expense.createdDate | date: 'dd/MM/yyyy HH:mm') } }}</ion-note>
+      <ion-note>{{ 'expense-detail.created' | translate: { name: (expense.createdBy.nickName | userName), date: (expense.createdDate | date: 'dd/MM/yyyy HH:mm') } }}</ion-note>
     </p>
   }
 </ion-content>

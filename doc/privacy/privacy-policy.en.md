@@ -26,7 +26,7 @@ For any question or request about privacy, write to [PRIVACY CONTACT EMAIL].
 | **Sign-in with an emailed code** | The sign-in code, stored only as a non-reversible hash |
 | **Sign-in with Google or Apple** (where the button is available, and only if you choose to use it) | Your account identifier at the provider, email, name, profile picture if there is one, and the sign-in token signed by the provider. The name is used only to suggest a nickname, which you can change. The picture is stored but is not used or shown in the app |
 | **Sessions** | Session token, IP address, browser and device type (user agent), creation and expiry dates |
-| **Expenses** | Amount, currency, date, description, category, who paid, each participant's share, group if any, who created the expense and when |
+| **Expenses** | Amount, currency, date, description, category, who paid, each participant's share, group if any, who created the expense and when. For each change: who made it, when, and the values before and after. For the description we record only that it changed, not the previous text |
 | **Groups** | Group name, members, joining date, the invite link used to join (we store only a hash of the link, not the link itself) |
 | **Repayments** | Who paid whom, amount, date, optional note |
 | **Custom categories** | Name and appearance of the categories you create |
@@ -69,7 +69,7 @@ We do not make decisions based solely on automated processing that produce legal
 **Other Split users**
 
 - **Expenses that are yours alone**, with no other participants and no group, are not visible to other users.
-- People who **take part in an expense** with you can see your nickname, your share and all the details of the expense. They can also edit or delete it.
+- People who **take part in an expense** with you can see your nickname, your share and all the details of the expense, including the changes you made. They can also edit or delete it.
 - **Members of a group** can see your nickname and all the group's expenses, including those from before they joined.
 - A **repayment** is visible only to the two people involved.
 - Someone who knows your **exact nickname or exact email** can find you in the search and see your nickname. Searching by your email therefore reveals that you have an account. Searches are limited in number, and a user you have blocked cannot find you.

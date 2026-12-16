@@ -21,7 +21,7 @@ Il problema vero era uno solo: **essere messi in un gruppo da altri**. Il link d
 4. Il link ha una **scadenza**: 1, 7 o 30 giorni, **7 di default**.
 5. Un gruppo ha **un solo link attivo**: generarne uno nuovo revoca il precedente.
 6. **Per ora il link funziona solo per utenti registrati.** Chi non ha l'account si registra passando dal link stesso (dopo la fase D).
-7. **Nessun "congelamento" delle spese.** Chi entra con il link è un membro come gli altri e può modificare tutte le spese del gruppo. Entra nella ripartizione di una spesa di gruppo alla modifica successiva, come oggi.
+7. **Nessun "congelamento" delle spese.** Chi entra con il link è un membro come gli altri e può modificare tutte le spese del gruppo. ~~Entra nella ripartizione di una spesa di gruppo alla modifica successiva, come oggi.~~ **Rivista il 2026-12-15:** nelle spese già inserite entra solo se qualcuno gli mette la spunta nella modifica; correggere una spesa non aggiunge nessuno. Finché non ha una quota la vede ma non può modificarla (CLAUDE.md, "Who shares a group expense").
 8. La **registrazione** sarà **aperta a chiunque** (fase D). Il **captcha** è rimandato.
 9. **Ospiti senza account**: estensione futura, non pianificata (vedi in fondo).
 

@@ -103,9 +103,9 @@ test('blocco dal dettaglio della spesa, sblocco dal Profilo', async ({ page }) =
 
   await visible(page.locator('app-expense-list ion-item').filter({ hasText: 'Cena' })).click();
   await expect(page).toHaveURL(/\/tabs\/activity\/expense\/[0-9a-f-]{36}$/);
-  // La riga del partecipante (con l'iniziale), non quella di chi ha pagato.
+  // La riga del partecipante, non quella di chi ha pagato ne' una dello storico.
   await visible(
-    page.locator('app-expense-detail ion-item').filter({ has: page.locator('.avatar.initial') }).filter({ hasText: 'Macchia.Nera' }),
+    page.locator('app-expense-detail .participants ion-item').filter({ hasText: 'Macchia.Nera' }),
   ).click();
   await page
     .locator('ion-action-sheet')

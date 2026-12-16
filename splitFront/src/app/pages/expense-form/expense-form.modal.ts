@@ -10,6 +10,7 @@ import {
 import {
   IonButton,
   IonButtons,
+  IonCheckbox,
   IonChip,
   IonContent,
   IonDatetime,
@@ -64,6 +65,18 @@ import { dayOf, todayIso } from '../../utils/date';
 import { isEqualSplit } from '../../utils/split';
 import { UserNamePipe } from '../../pipes/user-name.pipe';
 
+// Senza doppioni: creatore e partecipanti possono essere anche nel gruppo.
+function uniquePeople(people: User[]): User[] {
+  const seen = new Set<string>();
+  return people.filter((person) => {
+    if (!person?.publicId || seen.has(person.publicId)) {
+      return false;
+    }
+    seen.add(person.publicId);
+    return true;
+  });
+}
+
 // Nuova spesa o modifica di una esistente, come modale.
 // - Creazione: pre-contestualizzata dal punto di partenza (aperta dal dettaglio
 //   di un gruppo riceve `group` gia' selezionato). Chiude con
@@ -86,6 +99,7 @@ import { UserNamePipe } from '../../pipes/user-name.pipe';
     TranslatePipe,
     IonButton,
     IonButtons,
+    IonCheckbox,
     IonChip,
     IonContent,
     IonDatetime,
@@ -132,9 +146,16 @@ export class ExpenseFormModal implements OnInit {
   // Partecipanti singoli aggiunti oltre al gruppo.
   participants: User[] = [];
 
-  // Una spesa -> al massimo un gruppo (schema Expense.groupId): il backend
-  // espande i membri in singole quote.
+  // Una spesa -> al massimo un gruppo (schema Expense.groupId). Il gruppo dice
+  // dove sta la spesa; chi la divide lo dicono le spunte sui membri.
   selectedGroup: Group | null = null;
+  // Le righe con la spunta: il creatore, poi i membri del gruppo. Vuoto senza
+  // gruppo, o se del gruppo non conosco i membri (ne sono uscito).
+  groupPeople: User[] = [];
+  // I membri senza spunta: vedono la spesa nel gruppo ma non hanno una quota.
+  private excludedIds = new Set<string>();
+  // Quante persone ci sono in tutto, spunta o no ("Lisbona · 2 di 3").
+  peopleCount = 0;
 
   // Chi ha pagato: di default il creatore, ma si puo' scegliere chiunque
   // partecipi (vedi payerCandidates).
@@ -237,14 +258,20 @@ export class ExpenseFormModal implements OnInit {
     this.groupService.getGroup(group.publicId).subscribe({
       next: (loaded) => {
         this.selectedGroup = loaded;
+        // Una modifica parte da chi c'era: chi e' entrato nel gruppo dopo la
+        // spesa compare senza spunta.
+        const alreadyIn = new Set(contributors.map((u) => u.publicId));
+        this.excludedIds = new Set(
+          loaded.members.map((m) => m.publicId).filter((id) => !alreadyIn.has(id)),
+        );
         this.setEditParticipants(contributors, loaded.members);
       },
       // Non sono (piu') membro del gruppo, quindi non ne conosco i membri:
-      // tratto tutti i contributori come membri. Non mando partecipanti singoli
-      // e il backend ricalcola le quote dai membri attuali del gruppo.
+      // tratto tutti i contributori come partecipanti singoli, cosi' restano
+      // gli stessi (me compreso).
       error: () => {
-        this.selectedGroup = { ...group, members: contributors };
-        this.setEditParticipants(contributors, contributors);
+        this.selectedGroup = { ...group, members: [] };
+        this.setEditParticipants(contributors, []);
       },
     });
   }
@@ -388,14 +415,67 @@ export class ExpenseFormModal implements OnInit {
     await modal.present();
 
     const { data } = await modal.onWillDismiss<ParticipantSelection>();
-    const user = data?.user;
-    if (user && !this.participants.some((p) => p.publicId === user.publicId)) {
-      this.participants = [...this.participants, user];
+    if (data?.user) {
+      this.addPerson(data.user);
     }
     if (data?.group) {
-      this.selectedGroup = data.group;
+      this.selectGroup(data.group);
     }
     this.refreshPayerCandidates();
+  }
+
+  // Un membro del gruppo ha gia' la sua riga: si rimette la spunta, non si
+  // aggiunge un chip.
+  private addPerson(user: User) {
+    if (this.selectedGroup?.members.some((m) => m.publicId === user.publicId)) {
+      this.excludedIds.delete(user.publicId);
+    } else if (!this.participants.some((p) => p.publicId === user.publicId)) {
+      this.participants = [...this.participants, user];
+    }
+  }
+
+  private selectGroup(group: Group) {
+    // Un gruppo nuovo parte con tutti dentro; riscegliere lo stesso non tocca
+    // le spunte.
+    if (group.publicId !== this.selectedGroup?.publicId) {
+      this.excludedIds.clear();
+    }
+    this.selectedGroup = group;
+    // Chi era stato aggiunto a mano ed e' anche nel gruppo passa alla sua riga:
+    // col chip ancora li', togliergli la spunta non lo escluderebbe.
+    const memberIds = new Set(group.members.map((m) => m.publicId));
+    this.participants = this.participants.filter((p) => !memberIds.has(p.publicId));
+  }
+
+  isIncluded(person: User): boolean {
+    return !this.excludedIds.has(person.publicId);
+  }
+
+  // Chi ha inserito la spesa e chi l'ha pagata non si possono togliere: senza
+  // una riga non la vedrebbero, e a chi ha pagato mancherebbe il credito. Se
+  // uno dei due non deve niente, la sua quota si mette a 0 in "Divisione".
+  lockedReason(person: User): string | null {
+    if (person.publicId === this.creator?.publicId) {
+      return 'expense-form.always-in-creator';
+    }
+    return person.publicId === this.paidByPublicId ? 'expense-form.always-in-payer' : null;
+  }
+
+  onMemberToggle(person: User, event: Event) {
+    const { checked } = (event as CustomEvent<{ checked: boolean }>).detail;
+    if (checked) {
+      this.excludedIds.delete(person.publicId);
+    } else {
+      this.excludedIds.add(person.publicId);
+    }
+    this.refreshPayerCandidates();
+  }
+
+  // I membri con la spunta, da mandare al backend.
+  private groupMembersPayload(): string[] | undefined {
+    return this.selectedGroup?.members
+      .map((m) => m.publicId)
+      .filter((id) => !this.excludedIds.has(id));
   }
 
   removeParticipant(participant: User) {
@@ -408,24 +488,18 @@ export class ExpenseFormModal implements OnInit {
     this.refreshPayerCandidates();
   }
 
-  // Chi puo' aver pagato = creatore + partecipanti scelti + membri del gruppo,
-  // deduplicati: e' lo stesso insieme di contributori che ricostruisce il
-  // backend, che rifiuta un pagante fuori da questo insieme.
+  // Chi puo' aver pagato = creatore + partecipanti scelti + membri del gruppo
+  // con la spunta, deduplicati: e' lo stesso insieme di contributori che
+  // ricostruisce il backend, che rifiuta un pagante fuori da questo insieme.
   private refreshPayerCandidates() {
-    const candidates: User[] = [];
-    const seen = new Set<string>();
+    const creator = this.creator ? [this.creator] : [];
+    const members = this.selectedGroup?.members ?? [];
+    const everyone = uniquePeople([...creator, ...this.participants, ...members]);
+    const candidates = everyone.filter((person) => this.isIncluded(person));
+    const seen = new Set(candidates.map((person) => person.publicId));
 
-    for (const user of [
-      ...(this.creator ? [this.creator] : []),
-      ...this.participants,
-      ...(this.selectedGroup?.members ?? []),
-    ]) {
-      if (user?.publicId && !seen.has(user.publicId)) {
-        seen.add(user.publicId);
-        candidates.push(user);
-      }
-    }
-
+    this.peopleCount = everyone.length;
+    this.groupPeople = members.length > 0 ? uniquePeople([...creator, ...members]) : [];
     this.payerCandidates = candidates;
 
     // Rimasto solo il creatore non c'e' niente da dividere: torna equa.
@@ -500,6 +574,7 @@ export class ExpenseFormModal implements OnInit {
       participantPublicIds: this.participants.map((p) => p.publicId),
       paidByPublicId: this.paidByPublicId || undefined,
       groupPublicId: this.selectedGroup?.publicId ?? null,
+      groupMemberPublicIds: this.groupMembersPayload(),
       categoryPublicId: this.selectedCategory?.publicId ?? null,
       shares: this.sharesPayload(),
     }).subscribe({
@@ -522,6 +597,7 @@ export class ExpenseFormModal implements OnInit {
       participantPublicIds: this.participants.map((p) => p.publicId),
       paidByPublicId: this.paidByPublicId || undefined,
       groupPublicId: this.selectedGroup?.publicId,
+      groupMemberPublicIds: this.groupMembersPayload(),
       categoryPublicId: this.selectedCategory?.publicId,
       shares: this.sharesPayload() ?? undefined,
     }).subscribe({

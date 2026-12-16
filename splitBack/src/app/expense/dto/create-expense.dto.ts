@@ -60,14 +60,23 @@ export class CreateExpenseDto {
   @MaxLength(MAX_PUBLIC_ID_LENGTH)
   groupPublicId?: string;
 
+  // Quali membri del gruppo dividono la spesa (il creatore c'e' sempre): gli
+  // altri la vedono nel gruppo ma non hanno una quota. Omesso = tutti.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SHARES)
+  @IsString({ each: true })
+  @MaxLength(MAX_PUBLIC_ID_LENGTH, { each: true })
+  groupMemberPublicIds?: string[];
+
   @IsOptional()
   @IsString()
   @MaxLength(MAX_PUBLIC_ID_LENGTH)
   categoryPublicId?: string;
 
   // Divisione diseguale: una quota per ogni contributore (creatore +
-  // partecipanti + membri del gruppo, ne' uno di piu' ne' uno di meno), la cui
-  // somma deve fare esattamente `amount`. Se omessa la divisione e' equa.
+  // partecipanti + membri del gruppo che la dividono, ne' uno di piu' ne' uno di
+  // meno), la cui somma deve fare esattamente `amount`. Se omessa la divisione e' equa.
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_SHARES)

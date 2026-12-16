@@ -10,9 +10,17 @@ import { NotificationService } from '../notification/notification.service';
 import { ExpenseSnapshot } from '../notification/notification.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { blockersOf, newcomers } from '../user/blocks';
+import { DELETED_NICKNAME_PREFIX } from '../user/nickname';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { ExpenseShareDto } from './dto/expense-share.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import {
+  changedForThoseWhoStay,
+  diffExpense,
+  referencedIds,
+  type ExpenseChanges,
+  type ExpenseState,
+} from './expense-history';
 
 // Degli utenti collegati a una spesa si espongono solo publicId e nickName:
 // includere la riga intera mandava email, id interno e refreshToken di ogni
@@ -74,6 +82,9 @@ type EditableExpense = Prisma.ExpenseGetPayload<{
   include: typeof EDITABLE_INCLUDE;
 }>;
 
+// Quante modifiche mostra lo storico di una spesa, dalla piu' recente.
+const HISTORY_LIMIT = 100;
+
 // Una quota prima di diventare riga: chi e quanto.
 type ShareRow = { userId: number; share: Prisma.Decimal | number };
 
@@ -121,7 +132,104 @@ export class ExpenseService {
   // i membri del gruppo (stessa regola di findByGroup).
   async findOne(userPublicId: string, expensePublicId: string) {
     const user = await this.findUser(userPublicId);
+    const { group, ...rest } = await this.findVisible(user, expensePublicId);
 
+    // Stessa forma di EXPENSE_INCLUDE: il controllo di appartenenza non esce.
+    return {
+      ...rest,
+      group: group && { publicId: group.publicId, name: group.name },
+    };
+  }
+
+  // Storico delle modifiche, dalla piu' recente: lo vede chi vede la spesa.
+  // I nomi si leggono adesso, non sono salvati nella riga (expense-history.ts).
+  async findHistory(userPublicId: string, expensePublicId: string) {
+    const user = await this.findUser(userPublicId);
+    const expense = await this.findVisible(user, expensePublicId);
+
+    const rows = await this.prisma.expenseChange.findMany({
+      where: { expenseId: expense.id },
+      // Per id e non per data: di due modifiche quasi contemporanee la seconda
+      // puo' essere iniziata prima, e aver aspettato il lock (vedi update).
+      orderBy: { id: 'desc' },
+      take: HISTORY_LIMIT,
+      select: {
+        publicId: true,
+        createdDate: true,
+        changes: true,
+        actor: { select: USER_SELECT },
+      },
+    });
+
+    const { userIds, groupIds, categoryIds } = referencedIds(
+      rows.map((row) => row.changes as ExpenseChanges),
+    );
+    const [users, groups, categories] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, ...USER_SELECT },
+      }),
+      // Il nome di un gruppo lo vede solo chi ne fa parte, o chi lo vede gia'
+      // su questa spesa: degli altri (e di quelli cancellati) `name` e' null.
+      this.prisma.group.findMany({
+        where: {
+          id: { in: groupIds },
+          // Non `id: undefined` per una spesa senza gruppo: dentro un OR Prisma
+          // lo legge come "qualsiasi".
+          OR: [
+            ...(expense.groupId !== null ? [{ id: expense.groupId }] : []),
+            { usersOnGroup: { some: { userId: user.id } } },
+          ],
+        },
+        select: { id: true, name: true },
+      }),
+      this.prisma.category.findMany({
+        where: { id: { in: categoryIds } },
+        select: { id: true, slug: true, name: true },
+      }),
+    ]);
+
+    const person = (id: number) => {
+      const found = users.find((u) => u.id === id);
+      return found
+        ? { publicId: found.publicId, nickName: found.nickName }
+        : { publicId: '', nickName: DELETED_NICKNAME_PREFIX };
+    };
+    const group = (id: number | null) =>
+      id === null ? null : { name: groups.find((g) => g.id === id)?.name ?? null };
+    // Una categoria personale sparisce con l'account di chi l'aveva creata.
+    const category = (id: number | null) => {
+      const found = categories.find((c) => c.id === id);
+      return id === null ? null : { slug: found?.slug ?? null, name: found?.name ?? null };
+    };
+
+    return rows.map(({ changes: json, ...row }) => {
+      const { paidBy, group: moved, category: filed, added, removed, shares, ...plain } =
+        json as ExpenseChanges;
+      return {
+        ...row,
+        changes: {
+          ...plain,
+          ...(paidBy ? { paidBy: { from: person(paidBy.from), to: person(paidBy.to) } } : {}),
+          ...(moved ? { group: { from: group(moved.from), to: group(moved.to) } } : {}),
+          ...(filed ? { category: { from: category(filed.from), to: category(filed.to) } } : {}),
+          ...(added ? { added: added.map((p) => ({ user: person(p.userId), cents: p.cents })) } : {}),
+          ...(removed
+            ? { removed: removed.map((p) => ({ user: person(p.userId), cents: p.cents })) }
+            : {}),
+          ...(shares
+            ? { shares: shares.map((p) => ({ user: person(p.userId), from: p.from, to: p.to })) }
+            : {}),
+        },
+      };
+    });
+  }
+
+  // La spesa, se `user` la puo' vedere (findOne, findHistory).
+  private async findVisible(
+    user: { id: number; publicId: string },
+    expensePublicId: string,
+  ) {
     const expense = await this.prisma.expense.findUnique({
       where: { publicId: expensePublicId },
       include: {
@@ -146,13 +254,7 @@ export class ExpenseService {
     if (!isContributor && !isGroupMember) {
       throw new ForbiddenException('Non puoi vedere questa spesa');
     }
-
-    // Stessa forma di EXPENSE_INCLUDE: il controllo di appartenenza non esce.
-    const { group, ...rest } = expense;
-    return {
-      ...rest,
-      group: group && { publicId: group.publicId, name: group.name },
-    };
+    return expense;
   }
 
   async create(creatorPublicId: string, dto: CreateExpenseDto) {
@@ -204,7 +306,8 @@ export class ExpenseService {
     );
     await this.assertAddable(creator.id, newcomers(creator.id, participantIds, []));
 
-    // Se la spesa è legata a un gruppo, i suoi membri diventano contributori.
+    // Se la spesa è legata a un gruppo, i suoi membri diventano contributori:
+    // tutti, o solo quelli scelti.
     let groupId: number | null = null;
     let groupMemberIds: number[] = [];
     if (dto.groupPublicId) {
@@ -212,6 +315,12 @@ export class ExpenseService {
         dto.groupPublicId,
         creator.id,
       ));
+    }
+    if (dto.groupMemberPublicIds) {
+      groupMemberIds = await this.pickGroupMembers(
+        dto.groupMemberPublicIds,
+        groupMemberIds,
+      );
     }
 
     // La categoria e' facoltativa: deve essere una preconfigurata o una del
@@ -281,16 +390,23 @@ export class ExpenseService {
     const user = await this.findUser(userPublicId);
     const expense = await this.findEditable(user.id, expensePublicId);
 
+    const currentContributorIds = expense.expenseContributions.map((c) => c.userId);
     const currentGroupMemberIds =
       expense.group?.usersOnGroup.map((link) => link.userId) ?? [];
 
-    // Gruppo: omesso = invariato (con i membri *attuali*, quindi chi e' entrato
-    // nel gruppo dopo la creazione entra anche nella spesa), null = rimosso.
-    // Per spostare la spesa in un altro gruppo bisogna esserne membri.
+    // Gruppo: omesso = invariato, null = rimosso. Per spostare la spesa in un
+    // altro gruppo bisogna esserne membri.
+    // Una modifica lascia dentro le stesse persone (2026-12-15): chi e' entrato
+    // nel gruppo dopo la spesa ci entra solo se qualcuno lo sceglie. Prima si
+    // aggiungeva da solo, e correggere un titolo spostava soldi.
     let groupId = expense.groupId;
-    let groupMemberIds = currentGroupMemberIds;
+    let availableMemberIds = currentGroupMemberIds;
+    let groupMemberIds = currentGroupMemberIds.filter((id) =>
+      currentContributorIds.includes(id),
+    );
     if (dto.groupPublicId === null) {
       groupId = null;
+      availableMemberIds = [];
       groupMemberIds = [];
     } else if (
       dto.groupPublicId !== undefined &&
@@ -300,6 +416,13 @@ export class ExpenseService {
         dto.groupPublicId,
         user.id,
       ));
+      availableMemberIds = groupMemberIds;
+    }
+    if (dto.groupMemberPublicIds) {
+      groupMemberIds = await this.pickGroupMembers(
+        dto.groupMemberPublicIds,
+        availableMemberIds,
+      );
     }
 
     // Partecipanti singoli: omessi = quelli di prima, cioe' i contributori
@@ -307,18 +430,19 @@ export class ExpenseService {
     const participantIds =
       dto.participantPublicIds !== undefined
         ? await this.resolveParticipants(dto.participantPublicIds)
-        : expense.expenseContributions
-            .map((c) => c.userId)
-            .filter(
-              (id) =>
-                id !== expense.createdById &&
-                !currentGroupMemberIds.includes(id),
-            );
+        : currentContributorIds.filter(
+            (id) =>
+              id !== expense.createdById && !currentGroupMemberIds.includes(id),
+          );
     // Solo chi entra adesso: una spesa in comune da prima di un blocco si
-    // modifica ancora.
+    // modifica ancora. I membri del gruppo non si controllano (il gruppo e' in
+    // comune apposta), tranne quando chi modifica ne e' uscito.
+    const toCheck = availableMemberIds.includes(user.id)
+      ? participantIds
+      : [...participantIds, ...groupMemberIds];
     await this.assertAddable(
       user.id,
-      newcomers(user.id, participantIds, expense.expenseContributions.map((c) => c.userId)),
+      newcomers(user.id, toCheck, currentContributorIds),
     );
 
     const contributorIds = this.contributorIds(
@@ -352,6 +476,11 @@ export class ExpenseService {
 
     // Quote: array = diseguali, null = eque. Omesse = restano quelle attuali
     // finche' valgono (stesso importo, stessi contributori), altrimenti eque.
+    // Restano anche con null se erano gia' eque: ridividerle potrebbe solo
+    // spostare il centesimo di resto da una persona a un'altra.
+    const sameSplit =
+      toCents(amount) === toCents(expense.amount.toNumber()) &&
+      this.sameIds(contributorIds, currentContributorIds);
     let rows: ShareRow[];
     if (dto.shares) {
       rows = await this.customContributions(
@@ -360,12 +489,12 @@ export class ExpenseService {
         dto.shares,
       );
     } else if (
-      dto.shares === undefined &&
-      toCents(amount) === toCents(expense.amount.toNumber()) &&
-      this.sameIds(
-        contributorIds,
-        expense.expenseContributions.map((c) => c.userId),
-      )
+      sameSplit &&
+      (dto.shares === undefined ||
+        isEqualSplit(
+          amount,
+          expense.expenseContributions.map((c) => c.share.toNumber()),
+        ))
     ) {
       rows = expense.expenseContributions.map((c) => ({
         userId: c.userId,
@@ -376,6 +505,18 @@ export class ExpenseService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // "Prima" si rilegge qui, con la riga bloccata: di due modifiche
+      // contemporanee la seconda deve partire da quello che ha lasciato la
+      // prima, altrimenti lo storico racconterebbe un passaggio mai avvenuto.
+      await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${expense.id} FOR UPDATE`;
+      const before = await tx.expense.findUnique({
+        where: { id: expense.id },
+        include: EDITABLE_INCLUDE,
+      });
+      if (!before) {
+        throw new NotFoundException('Spesa non trovata');
+      }
+
       const updated = await tx.expense.update({
         where: { id: expense.id },
         data: {
@@ -397,19 +538,27 @@ export class ExpenseService {
         },
         include: EXPENSE_INCLUDE,
       });
-      await this.notifyUpdated(tx, user.id, expense, updated, contributorIds);
+
+      const changes = diffExpense(
+        stateOf(before, before.expenseContributions),
+        stateOf(updated, rows),
+      );
+      if (changes) {
+        await tx.expenseChange.create({
+          data: { expenseId: expense.id, actorId: user.id, changes },
+        });
+        await this.notifyUpdated(tx, user.id, before, contributorIds, changes);
+      }
       return updated;
     });
   }
 
   /**
-   * Notifiche di una modifica, per differenza fra prima e dopo:
-   * - chi entra nella spesa: EXPENSE_ADDED (anche chi arriva perche' e'
-   *   entrato nel gruppo dopo la creazione, che prima cambiava le quote senza
-   *   che nessuno lo sapesse);
-   * - chi resta: EXPENSE_UPDATED, solo se e' cambiato qualcosa che vede (un
+   * Notifiche di una modifica, dalle stesse differenze che vanno nello storico:
+   * - chi entra nella spesa: EXPENSE_ADDED;
+   * - chi resta: EXPENSE_UPDATED, solo se e' cambiato qualcosa che vede (per un
    *   PATCH identico, come quello di una form salvata senza toccare niente,
-   *   non notifica);
+   *   questo metodo non viene nemmeno chiamato);
    * - chi esce: perde le notifiche su questa spesa e riceve EXPENSE_REMOVED
    *   con la spesa com'era, perche' non puo' piu' aprirla.
    */
@@ -417,29 +566,28 @@ export class ExpenseService {
     tx: Prisma.TransactionClient,
     actorId: number,
     before: EditableExpense,
-    after: ExpenseWithResponse,
     contributorIds: number[],
+    changes: ExpenseChanges,
   ) {
-    const beforeIds = before.expenseContributions.map((c) => c.userId);
-    const added = contributorIds.filter((id) => !beforeIds.includes(id));
-    const kept = contributorIds.filter((id) => beforeIds.includes(id));
-    const removed = beforeIds.filter((id) => !contributorIds.includes(id));
+    const added = (changes.added ?? []).map((p) => p.userId);
+    const removed = (changes.removed ?? []).map((p) => p.userId);
+    const kept = contributorIds.filter((id) => !added.includes(id));
 
     await this.notificationService.notify(tx, added, {
       type: 'EXPENSE_ADDED',
       actorId,
-      expenseId: after.id,
+      expenseId: before.id,
     });
 
-    if (this.visiblyChanged(before, after)) {
+    if (changedForThoseWhoStay(changes)) {
       await this.notificationService.notify(tx, kept, {
         type: 'EXPENSE_UPDATED',
         actorId,
-        expenseId: after.id,
+        expenseId: before.id,
       });
     }
 
-    await this.notificationService.forgetExpense(tx, removed, after.id);
+    await this.notificationService.forgetExpense(tx, removed, before.id);
     await this.notificationService.notify(tx, removed, {
       type: 'EXPENSE_REMOVED',
       actorId,
@@ -447,33 +595,9 @@ export class ExpenseService {
     });
   }
 
-  // Qualcosa che chi resta nella spesa vede: i campi mostrati nel dettaglio o
-  // la quota di qualcuno che c'era gia'.
-  private visiblyChanged(before: EditableExpense, after: ExpenseWithResponse) {
-    const shareBefore = new Map(
-      before.expenseContributions.map((c) => [
-        c.user.publicId,
-        toCents(c.share.toNumber()),
-      ]),
-    );
-    const shareChanged = after.expenseContributions.some((c) => {
-      const previous = shareBefore.get(c.user.publicId);
-      return previous !== undefined && previous !== toCents(c.share.toNumber());
-    });
-
-    return (
-      shareChanged ||
-      after.description !== before.description ||
-      toCents(after.amount.toNumber()) !== toCents(before.amount.toNumber()) ||
-      after.date.getTime() !== before.date.getTime() ||
-      after.paidById !== before.paidById ||
-      after.groupId !== before.groupId ||
-      after.categoryId !== before.categoryId
-    );
-  }
-
-  // Eliminazione definitiva (hard delete): la spesa e le sue quote spariscono
-  // e i saldi si ricalcolano senza. Stesso permesso della modifica.
+  // Eliminazione definitiva (hard delete, confermata dall'utente il
+  // 2026-12-15): la spesa, le sue quote e il suo storico spariscono e i saldi
+  // si ricalcolano senza. Stesso permesso della modifica.
   async remove(userPublicId: string, expensePublicId: string) {
     const user = await this.findUser(userPublicId);
     const expense = await this.findEditable(user.id, expensePublicId);
@@ -482,12 +606,31 @@ export class ExpenseService {
     // resta; il cascade cancella invece le notifiche vecchie su questa spesa.
     // Anche le spese della divisione intelligente notificano: eliminarne una
     // sposta i netti dei membri.
+    const contributorIds = expense.expenseContributions.map((c) => c.userId);
     await this.prisma.$transaction(async (tx) => {
-      await this.notificationService.notify(
-        tx,
-        expense.expenseContributions.map((c) => c.userId),
-        { type: 'EXPENSE_DELETED', actorId: user.id, params: snapshot(expense) },
-      );
+      await this.notificationService.notify(tx, contributorIds, {
+        type: 'EXPENSE_DELETED',
+        actorId: user.id,
+        params: snapshot(expense),
+      });
+      // Anche i membri del gruppo senza quota (entrati dopo la spesa, o
+      // esclusi) la vedevano nella lista del gruppo. La loro notifica punta al gruppo:
+      // cosi' se ne va con chi ne esce (forgetGroup), che della spesa non
+      // deve piu' vedere niente.
+      if (expense.groupId !== null && expense.group) {
+        await this.notificationService.notify(
+          tx,
+          expense.group.usersOnGroup
+            .map((link) => link.userId)
+            .filter((id) => !contributorIds.includes(id)),
+          {
+            type: 'EXPENSE_DELETED',
+            actorId: user.id,
+            groupId: expense.groupId,
+            params: snapshot(expense),
+          },
+        );
+      }
       await tx.expenseContribution.deleteMany({
         where: { expenseId: expense.id },
       });
@@ -562,6 +705,20 @@ export class ExpenseService {
       groupId: group.id as number | null,
       groupMemberIds: group.usersOnGroup.map((link) => link.userId),
     };
+  }
+
+  // I membri del gruppo che dividono la spesa, scelti per publicId.
+  private async pickGroupMembers(publicIds: string[], memberIds: number[]) {
+    const picked = await this.prisma.user.findMany({
+      where: { publicId: { in: publicIds }, id: { in: memberIds } },
+      select: { id: true },
+    });
+    if (picked.length !== new Set(publicIds).size) {
+      throw new BadRequestException('Uno o più membri non fanno parte del gruppo');
+    }
+    // Nell'ordine del gruppo, da cui dipende a chi va il centesimo di resto.
+    const pickedIds = new Set(picked.map((user) => user.id));
+    return memberIds.filter((id) => pickedIds.has(id));
   }
 
   // Unione deduplicata: creatore + partecipanti + membri del gruppo.
@@ -673,6 +830,38 @@ function toDay(value: string) {
 // Importi in centesimi interi: confronti e somme senza errori di virgola mobile.
 function toCents(value: number) {
   return Math.round(value * 100);
+}
+
+// Quote eque che fanno il totale: differiscono al massimo del centesimo di
+// resto. Quelle salvate prima del 2026-09-26 potevano non fare il totale, e la
+// prima modifica le sistema. Stessa regola di utils/split.ts nel frontend.
+function isEqualSplit(amount: number, shares: number[]) {
+  const cents = shares.map(toCents);
+  return (
+    Math.max(...cents) - Math.min(...cents) <= 1 &&
+    cents.reduce((sum, share) => sum + share, 0) === toCents(amount)
+  );
+}
+
+// La spesa come la confronta lo storico. Le quote a parte: dopo una modifica
+// sono quelle appena calcolate, che hanno l'id della persona (la risposta
+// dell'API no).
+function stateOf(
+  expense: Pick<
+    EditableExpense,
+    'description' | 'amount' | 'date' | 'paidById' | 'groupId' | 'categoryId'
+  >,
+  shares: ShareRow[],
+): ExpenseState {
+  return {
+    description: expense.description,
+    amountCents: toCents(expense.amount.toNumber()),
+    day: expense.date.toISOString().slice(0, 10),
+    paidById: expense.paidById,
+    groupId: expense.groupId,
+    categoryId: expense.categoryId,
+    shares: shares.map(({ userId, share }) => ({ userId, cents: toCents(Number(share)) })),
+  };
 }
 
 // La spesa com'era, per chi non potra' piu' aprirla (eliminata, o tolto).

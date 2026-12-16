@@ -111,6 +111,8 @@ Backend pubblicato il 2026-09-27: `https://split-eued.onrender.com/api`. La radi
 
 #### Il ping (keep-alive)
 
+> **2026-12-16:** il ping ogni 10 minuti non basta. Ogni paio di giorni il backend si spegne e non si risveglia: cause, misure e soluzioni in [RenderRisveglio.md](RenderRisveglio.md).
+
 **Il problema:** il backend gratuito di Render si spegne dopo 15 minuti senza traffico in arrivo e ci mette circa un minuto a ripartire. Per un tester che apre l'app a fine cena è il difetto più visibile.
 
 **La soluzione:** un servizio esterno gratuito (cron-job.org o UptimeRobot) chiama `GET https://<servizio>.onrender.com/api` ogni 10 minuti. Render vede traffico, il timer dei 15 minuti non scade e il server resta acceso. Non richiede codice: `GET /api` esiste già e risponde `{ message: 'Hello API' }` ([app.service.ts](../splitBack/src/app/app.service.ts)).

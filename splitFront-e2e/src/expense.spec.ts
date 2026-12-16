@@ -54,7 +54,7 @@ test('nuova spesa divisa in parti uguali, dettaglio ed eliminazione', async ({ p
   // anch'essa "€30.00") è ancora visibile sotto il dettaglio.
   await expect(page.getByRole('heading', { name: '€30.00' })).toBeVisible();
   await expect(
-    visible(page.locator('app-expense-detail ion-item').filter({ hasText: 'Pluto' })),
+    visible(page.locator('app-expense-detail .participants ion-item').filter({ hasText: 'Pluto' })),
   ).toContainText('€15.00');
 
   // Elimina, con conferma
@@ -91,7 +91,7 @@ test('data della spesa: oggi di default, modificabile; la data di inserimento la
   // Dettaglio → Modifica → un altro giorno dello stesso mese dal calendario
   await row.click();
   await expect(page).toHaveURL(/\/tabs\/activity\/expense\/[0-9a-f-]{36}$/);
-  await expect(visible(page.getByText(t('expense-detail.created', { date: label(today) })))).toBeVisible();
+  await expect(visible(page.getByText(t('expense-detail.created', { name: 'Pippo', date: label(today) })))).toBeVisible();
   await page.getByRole('button', { name: t('expense-detail.edit') }).click();
   await expect(topModal(page).getByText(t('expense-form.title-edit'))).toBeVisible();
   await topModal(page).locator('ion-datetime-button').click();
@@ -111,8 +111,11 @@ test('data della spesa: oggi di default, modificabile; la data di inserimento la
   // Nel dettaglio, non nella form che sta ancora chiudendosi (anche lei ha
   // una riga "Date").
   await expect(
-    visible(page.locator('app-expense-detail ion-item').filter({ hasText: t('expense-detail.date') })),
+    visible(page.locator('app-expense-detail .facts ion-item').filter({ hasText: t('expense-detail.date') })),
   ).toContainText(label(target));
+  await expect(visible(page.locator('app-expense-history ion-item'))).toContainText(
+    t('expense-history.date', { from: label(today), to: label(target) }),
+  );
 
   // `createdDate` non e' nei DTO: mandata dal client viene scartata, sia in
   // modifica sia in creazione.

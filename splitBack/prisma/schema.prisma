@@ -46,6 +46,7 @@ model User {
   pushDevices          PushDevice[]
   groupRequests        GroupRequest[]        @relation("GroupRequestUser")
   groupRequestsSent    GroupRequest[]        @relation("GroupRequestInvitedBy")
+  expenseChanges       ExpenseChange[]
 }
 
 // Tabelle di Better Auth (login con codice via email). Gli id sono interi
@@ -133,6 +134,29 @@ model Expense {
   paidBy               User                  @relation("PaidBy", fields: [paidById], references: [id])
   paidById             Int
   notifications        Notification[]
+  changes              ExpenseChange[]
+}
+
+// Storico delle modifiche di una spesa (2026-12-15): una riga per ogni PATCH che
+// cambia qualcosa, scritta nella stessa transazione. La creazione non ne ha una
+// (la dicono createdBy e createdDate). L'eliminazione e' definitiva e porta via
+// anche lo storico: chi l'ha eliminata resta nella notifica EXPENSE_DELETED.
+model ExpenseChange {
+  id          Int      @id @default(autoincrement())
+  publicId    String   @unique @default(uuid())
+  expense     Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  expenseId   Int
+  // Chi ha modificato. Le righe di User non si cancellano mai (account
+  // eliminato = riga svuotata), quindi nessuna azione sulla cancellazione.
+  actor       User     @relation(fields: [actorId], references: [id])
+  actorId     Int
+  // ExpenseChanges (splitBack/src/app/expense/expense-history.ts): prima e dopo
+  // di ogni campo cambiato. Persone, gruppi e categorie sono id interni, mai
+  // nomi: si risolvono alla lettura, cosi' un account eliminato resta anonimo.
+  changes     Json
+  createdDate DateTime @default(now())
+
+  @@index([expenseId])
 }
 
 // Rimborso fra due utenti: `from` da' `amount` a `to`. Non appartiene a nessun

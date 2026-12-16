@@ -43,7 +43,8 @@ export class UpdateExpenseDto {
   @IsISO8601({ strict: true })
   date?: string;
 
-  // Partecipanti singoli, oltre al creatore della spesa e ai membri del gruppo.
+  // Partecipanti singoli, oltre al creatore della spesa e ai membri del gruppo
+  // che la dividono.
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_PARTICIPANTS)
@@ -60,6 +61,16 @@ export class UpdateExpenseDto {
   @IsString()
   @MaxLength(MAX_PUBLIC_ID_LENGTH)
   groupPublicId?: string | null;
+
+  // Quali membri del gruppo dividono la spesa. Omesso = quelli che c'erano gia'
+  // (chi e' entrato nel gruppo dopo non si aggiunge da solo), oppure tutti se
+  // con questa modifica la spesa cambia gruppo.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SHARES)
+  @IsString({ each: true })
+  @MaxLength(MAX_PUBLIC_ID_LENGTH, { each: true })
+  groupMemberPublicIds?: string[];
 
   @IsOptional()
   @IsString()

@@ -36,7 +36,9 @@
     "create-error": "Impossibile creare la spesa, riprova",
     "title-edit": "Modifica spesa",
     "updated": "Spesa aggiornata",
-    "update-error": "Impossibile salvare le modifiche, riprova"
+    "update-error": "Impossibile salvare le modifiche, riprova",
+    "participant-unavailable": "Una di queste persone non può essere aggiunta alla spesa. Toglila e riprova.",
+    "locked": "Non puoi più modificare questa spesa. Può farlo un altro partecipante."
   },
   "split-shares": {
     "title": "Divisione",
@@ -72,6 +74,7 @@
     "delete-smart-split-message": "Fa parte di una divisione intelligente: eliminarla da sola cambia i saldi netti dei membri del gruppo. Verrà eliminata per tutti i partecipanti. L'operazione non si può annullare.",
     "deleted": "Spesa eliminata",
     "delete-error": "Impossibile eliminare la spesa, riprova",
+    "locked": "Non puoi eliminare questa spesa. Può farlo un altro partecipante.",
     "paid": "Ha pagato {{amount}}"
   },
   "expense-history": {
@@ -122,6 +125,8 @@
     "invalid-code": "Codice errato",
     "code-expired": "Il codice è scaduto: richiedine uno nuovo",
     "too-many-attempts": "Troppi tentativi errati: richiedi un nuovo codice",
+    "too-many-codes": "Troppi codici richiesti per questa email: aspetta un'ora e riprova",
+    "login-locked": "Troppi codici errati per questa email: l'accesso è sospeso per al massimo 24 ore. I dispositivi già collegati continuano a funzionare.",
     "rate-limited": "Troppe richieste: attendi un minuto e riprova",
     "generic-error": "Qualcosa è andato storto, riprova",
     "intro": "Accedi o crea il tuo account: ti mandiamo un codice via email.",
@@ -265,7 +270,8 @@
     "delete-confirm": "Eliminare questo rimborso?",
     "delete-confirm-message": "Verrà eliminato per entrambi e i saldi saranno ricalcolati. L'operazione non si può annullare.",
     "deleted": "Rimborso eliminato",
-    "delete-error": "Impossibile eliminare il rimborso, riprova"
+    "delete-error": "Impossibile eliminare il rimborso, riprova",
+    "locked": "Non puoi eliminare questo rimborso. Può farlo l'altra persona."
   },
   "smart-split": {
     "button": "Semplifica i debiti",
@@ -288,7 +294,8 @@
     "no-debts-title": "Nessun debito aperto",
     "no-debts-text": "Nel gruppo sono tutti in pari.",
     "applied": "Debiti semplificati",
-    "save-error": "Impossibile creare le spese, riprova. Non è stato modificato nulla."
+    "save-error": "Impossibile creare le spese, riprova. Non è stato modificato nulla.",
+    "stale-error": "Nel frattempo le spese del gruppo sono cambiate. Chiudi e riapri “Semplifica i debiti” per ricalcolare. Non è stato modificato nulla."
   },
   "categories": {
     "title": "Categoria",
@@ -408,6 +415,8 @@
       "GROUP_ADDED": "{{actor}} ti ha aggiunto al gruppo “{{group}}”",
       "SETTLEMENT_ADDED_TO_ME": "{{actor}} ha registrato un rimborso di {{amount}} a tuo favore",
       "SETTLEMENT_ADDED_FROM_ME": "{{actor}} ha registrato un tuo rimborso di {{amount}}",
+      "SETTLEMENT_DELETED_TO_ME": "{{actor}} ha eliminato il rimborso di {{amount}} che ti aveva fatto",
+      "SETTLEMENT_DELETED_FROM_ME": "{{actor}} ha eliminato il tuo rimborso di {{amount}}",
       "unknown": "Hai una nuova notifica",
       "GROUP_JOINED": "{{actor}} ora fa parte del gruppo “{{group}}”",
       "GROUP_REQUEST": "{{actor}} ti ha invitato nel gruppo “{{group}}”"
@@ -453,11 +462,12 @@
     "error-expired": "Il link è scaduto. Chiedine uno nuovo a chi te l'ha mandato.",
     "error-revoked": "Il link è stato revocato. Chiedine uno nuovo a chi te l'ha mandato.",
     "error-generic": "Non è stato possibile aprire l'invito, riprova",
+    "error-removed": "Sei stato tolto da questo gruppo, quindi il link per te non vale. Un membro può invitarti di nuovo dal gruppo.",
     "go-home": "Vai a Split"
   },
   "block": {
     "block-name": "Blocca {{name}}",
-    "explain": "Non potrà più aggiungerti a spese né trovarti con la ricerca. Le spese che avete già in comune restano.",
+    "explain": "Non potrà più aggiungerti a spese né trovarti con la ricerca. Spese e rimborsi che avete già in comune restano, ma non potrà più modificarli né eliminarli.",
     "blocked": "Hai bloccato {{name}}",
     "error": "Non è stato possibile aggiornare le persone bloccate, riprova",
     "title": "Persone bloccate",

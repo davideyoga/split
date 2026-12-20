@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { IsIn, IsObject, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { MAX_ENDPOINT_LENGTH } from '../push/push-endpoint';
 
 // Le chiavi di PushSubscription.toJSON(). Lunghezze e formato veri li
@@ -24,6 +24,7 @@ export class PushSubscribeDto {
   @MaxLength(MAX_ENDPOINT_LENGTH)
   endpoint!: string;
 
+  @IsObject()
   @ValidateNested()
   @Type(() => PushKeysDto)
   keys!: PushKeysDto;

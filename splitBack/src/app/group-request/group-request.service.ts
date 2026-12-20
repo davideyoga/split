@@ -192,6 +192,9 @@ export class GroupRequestService {
         data: [{ groupId: group.id, userId: me.id }],
         skipDuplicates: true,
       });
+      // Se era stato tolto dal gruppo, l'invito accettato lo riammette: da qui
+      // in poi rientra anche col link.
+      await tx.groupBan.deleteMany({ where: { groupId: group.id, userId: me.id } });
       if (count > 0) {
         await this.notificationService.notify(tx, memberIds, {
           type: 'GROUP_JOINED',

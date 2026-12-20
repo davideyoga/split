@@ -34,6 +34,32 @@ test.describe('login con codice via email', () => {
     await expect(visible(page.getByText(t('activity.empty-title')))).toBeVisible();
   });
 
+  test('dopo il login l\'app tiene il token del dispositivo e lo rimanda al login dopo', async ({ page }) => {
+    await page.goto('/login');
+    await requestCode(page, USERS.minni);
+    await enterCode(page, await readOtp(USERS.minni));
+    await expect(page).toHaveURL(/\/tabs\/activity$/);
+
+    // Lo chiede da solo, appena c'e' una sessione.
+    const stored = () =>
+      page.evaluate((email) => JSON.parse(localStorage.getItem('split.deviceTokens') ?? '{}')[email] ?? null, USERS.minni);
+    await expect.poll(stored).toMatch(/^v1\./);
+    const token = await stored();
+
+    // Esce e rientra: le due chiamate del login portano il token.
+    await page.goto('/profile');
+    await visible(page.getByText(t('profile.logout'))).click();
+    await page.locator('ion-alert').getByRole('button', { name: t('profile.logout') }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    const codeRequest = page.waitForRequest((request) => request.url().endsWith('/auth/email-otp/send-verification-otp'));
+    await requestCode(page, USERS.minni);
+    expect((await codeRequest).headers()['x-split-device']).toBe(token);
+    const signInRequest = page.waitForRequest((request) => request.url().endsWith('/auth/sign-in/email-otp'));
+    await enterCode(page, await readOtp(USERS.minni));
+    expect((await signInRequest).headers()['x-split-device']).toBe(token);
+    await expect(page).toHaveURL(/\/tabs\/activity$/);
+  });
+
   // Un'email sconosciuta, con la registrazione aperta (come nello stack e2e),
   // crea l'account: vedi registration.spec.ts.
 

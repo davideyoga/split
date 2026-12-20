@@ -48,7 +48,6 @@ export interface UpdateExpensePayload {
 }
 
 export interface ExpenseContribution {
-  id: number;
   share: string;
   user: User;
 }

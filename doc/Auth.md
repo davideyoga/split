@@ -18,7 +18,7 @@ Login senza password: l'utente scrive la sua email, riceve un codice di 6 cifre 
 
 ```
 App                                   API (/api/auth/*, Better Auth)
- |-- POST email-otp/send-verification-otp {email, type:'sign-in'} -->  genera il codice, ne salva l'hash in Verification,
+ |-- POST email-otp/send-verification-otp {email, type:'sign-in'} -->  genera il codice, ne salva l'HMAC in Verification,
  |<------------------------------ 200 {success:true} -------------     MailService lo invia (senza attendere l'invio)
  |-- POST sign-in/email-otp {email, otp} -------------------------->  verifica (max 5 tentativi, 10 minuti)
  |<------------------------------ {token, user} -------------------   crea una riga in Session
@@ -95,12 +95,15 @@ Rifatta il 2026-11-14 dopo il passaggio a Better Auth 1.7.25, con gli stessi esi
 **Backend**
 - `splitBack/src/app/auth/auth.factory.ts`: tutta la configurazione di Better Auth (registrazione, Google/Apple, collegamento per email). È il file da adattare.
 - `splitBack/src/app/auth/provisional-nickname.ts`: il nickname provvisorio di chi si registra. È specifico di Split: in un altro progetto senza nome unico obbligatorio non serve.
-- `splitBack/src/app/auth/session-auth.guard.ts` e `auth-user.ts`: il guard per le rotte protette.
+- `splitBack/src/app/auth/session-auth.guard.ts` e `auth-user.ts`: il guard per le rotte protette. `failed-session-limit.ts`: il limite per IP sui token non validi, usato dai due guard.
+- `splitBack/src/app/auth/login-limit.ts`: i limiti per email (codici all'ora, errori in 24 ore) e l'HMAC con cui si salvano codici ed email. Vuole la tabella `LoginAttempt`.
+- `splitBack/src/app/auth/device-token.ts`: il token dei dispositivi conosciuti, rilasciato da `POST /api/user/me/device` (`user.controller.ts`). Lato app: `services/device-token.ts` e `services/device-trust.service.ts`.
+- `splitBack/src/app/auth/auth-request.ts`: le rotte di Better Auth ammesse (`AUTH_ROUTES`) e il tetto al body.
 - `splitBack/src/app/auth/auth.module.ts`: fornisce l'istanza (`BETTER_AUTH`) e il guard.
 - `splitBack/src/app/auth/otp-email.ts`: testo dell'email in italiano e inglese.
 - `splitBack/src/app/mail/`: `MailService` e `MailModule`. Non dipendono da nient'altro e si copiano così come sono.
-- `splitBack/src/main.ts`: montaggio delle rotte `/api/auth/*`, con IP del client e rimozione dei cookie.
-- `splitBack/prisma/schema.prisma`: `User` (con i campi di Better Auth), `Session`, `Account`, `Verification`.
+- `splitBack/src/main.ts`: montaggio delle rotte `/api/auth/*`, con lista delle rotte ammesse, tetto al body, IP del client e rimozione dei cookie.
+- `splitBack/prisma/schema.prisma`: `User` (con i campi di Better Auth), `Session`, `Account`, `Verification`, `LoginAttempt`.
 
 **Frontend**
 - `splitFront/src/app/services/auth.service.ts`: `requestCode`, `verifyCode`, `signInWithIdToken`, `signOut` e la sessione in localStorage.
@@ -114,9 +117,9 @@ Rifatta il 2026-11-14 dopo il passaggio a Better Auth 1.7.25, con gli stessi esi
 ## Portarlo in un altro progetto
 
 1. `npm install better-auth@<versione> --save-exact`. Se npm risponde `ERESOLVE` per una dipendenza peer *opzionale* (in Split è successo con SvelteKit e Vite), aggiungi `--force`, non `--legacy-peer-deps`: quest'ultimo rimuove altri pacchetti.
-2. **Schema:** aggiungi `Session`, `Account` e `Verification` copiandoli da `schema.prisma`. Alla tabella utenti servono `email` (unica), un nome, un booleano "email verificata", `image`, `createdAt` e `updatedAt`. Se i campi si chiamano diversamente, rimappali in `user.fields` dentro `auth.factory.ts`. Con id interi autoincrement usa `generateId: 'serial'`; con id stringa togli quell'opzione.
+2. **Schema:** aggiungi `Session`, `Account`, `Verification` e `LoginAttempt` copiandoli da `schema.prisma`. Alla tabella utenti servono `email` (unica), un nome, un booleano "email verificata", `image`, `createdAt` e `updatedAt`. Se i campi si chiamano diversamente, rimappali in `user.fields` dentro `auth.factory.ts`. Con id interi autoincrement usa `generateId: 'serial'`; con id stringa togli quell'opzione.
 3. Copia `auth/` e `mail/`, poi adatta `appName`, `user.fields`, `additionalFields` e i testi di `otp-email.ts`.
-4. In `main.ts` copia `app.enableCors({ origin: trustedOrigins() })` e il blocco che monta `toNodeHandler(auth)`: quest'ultimo va messo **dopo** `enableCors()` e **prima** di `app.listen()`, quindi prima del body parser di Nest.
+4. In `main.ts` copia `app.enableCors({ origin: trustedOrigins() })` e il blocco che monta `toNodeHandler(auth)`: quest'ultimo va messo **dopo** `enableCors()` e **prima** di `app.listen()`, quindi prima del body parser di Nest. Adatta `AUTH_ROUTES` alle rotte che usa il nuovo progetto: le altre rispondono 404.
 5. Proteggi le rotte con `@UseGuards(SessionAuthGuard)` e leggi l'utente da `request.user`.
 6. Frontend: copia i tre file di `services/` e la pagina di login.
 7. Imposta le variabili d'ambiente elencate qui sotto.
@@ -151,7 +154,17 @@ Rifatta il 2026-11-14 dopo il passaggio a Better Auth 1.7.25, con gli stessi esi
 
 ## Sicurezza: cosa è già coperto
 
-- **Codici:** salvati solo come hash, validi 10 minuti, al massimo 5 tentativi, e ogni nuova richiesta invalida il codice precedente.
+- **Codici:** salvati come HMAC con `BETTER_AUTH_SECRET` (`storeOTP.hash`; con lo SHA-256 semplice chi leggeva la tabella ricavava il codice provando il milione di combinazioni), validi 10 minuti, al massimo 5 tentativi per codice, e ogni nuova richiesta invalida il codice precedente.
+- **Limiti per email (2026-12-17, `login-limit.ts`):** al massimo 5 codici all'ora (`429 TOO_MANY_CODES`) e 20 codici sbagliati in 24 ore (`429 LOGIN_LOCKED`, che ferma anche la richiesta di codici nuovi), da qualunque IP. Senza, i 5 tentativi valevano per codice e un codice nuovo li azzerava: chi cambiava IP poteva provare all'infinito. Con questi numeri chi prova a indovinare ha circa 2 probabilità su 100.000 al giorno. Il prezzo: chiunque conosca un'email ne può sospendere il login fino a 24 ore, senza toccare le sessioni aperte. Valgono anche per le email sconosciute, quindi non rivelano chi è registrato. Salvati nel DB (`LoginAttempt`, con l'HMAC dell'email al posto dell'email, righe di 24 ore), quindi sopravvivono ai riavvii; spenti da `AUTH_RATE_LIMIT=off`. Numeri da rivedere (TODO.md).
+- **Dispositivi conosciuti (2026-12-19, `device-token.ts`, i "device cookie" di OWASP):** il blocco qui sopra tocca solo i dispositivi sconosciuti.
+  - Dopo il login l'app chiede `POST /api/user/me/device` (serve la sessione) e riceve un token del dispositivo, che rimanda come header `X-Split-Device` nelle due chiamate del login col codice. Con un token valido per quell'email i tentativi si contano a parte (`LoginAttempt.deviceKey`), con gli stessi limiti: chi attacca da fuori non ha il token, e la vittima rientra dal telefono o dal PC che usava già. Un dispositivo conosciuto che sbaglia 20 volte blocca solo se stesso.
+  - Il token non si salva sul server: `v1.<id>.<emesso>.<HMAC>`, firmato con `BETTER_AUTH_SECRET`, legato all'email, valido un anno. L'app lo rinnova quando ha più di una settimana e lo tiene anche dopo il logout.
+  - Restano scoperti il primo accesso da un dispositivo nuovo durante un attacco, e il codice in attesa della vittima, che chi attacca può sostituire chiedendone un altro (al massimo 5 all'ora).
+  - Se in `enableCors` si restringono gli `allowedHeaders`, `X-Split-Device` deve esserci.
+- **Solo le rotte usate:** `main.ts` lascia passare solo `AUTH_ROUTES` e risponde 404 al resto di `/api/auth/*` (per esempio `list-sessions`, che restituiva i token di tutte le sessioni). `send-verification-otp` accetta solo `type: 'sign-in'`. Dopo un aggiornamento di Better Auth le rotte nuove restano chiuse finché non si aggiungono.
+- **Body al massimo di 16 KB** (`413`): `main.ts` lo legge prima di Better Auth, che da solo non ha tetto.
+- **Niente dati del provider nel DB:** l'immagine del profilo non si salva, e `databaseHooks.account` svuota `idToken`, `accessToken` e `refreshToken`, che l'app non usa.
+- **Token non validi:** oltre 30 al minuto dallo stesso IP i guard rispondono `429` senza interrogare il DB (`failed-session-limit.ts`).
 - **Rate limit per IP:** di default 3 invii di codice al minuto, poi `429`. L'IP arriva dal socket tramite l'header `x-split-client-ip`, che viene sempre sovrascritto, quindi un client non può falsificarlo. **Dietro un reverse proxy** va impostato `AUTH_TRUSTED_PROXIES`: `main.ts` passa allora la catena `X-Forwarded-For` con in fondo l'IP del socket, e Better Auth la legge da destra fermandosi al primo indirizzo non fidato, quindi i valori inventati da un client a sinistra non contano (`auth/client-ip.ts`). Da quel momento la colonna `Session.ipAddress` contiene l'IP vero dell'utente, non quello del proxy: è un dato personale da citare nell'informativa privacy.
 - **Solo Bearer, mai cookie:** il guard e le rotte `/api/auth/*` ignorano i cookie. Se fossero accettati, un cookie rimasto nel browser autenticherebbe da solo le richieste (CSRF) quando app e API stanno sullo stesso dominio.
 - **Origine:** le chiamate di login fatte da un browser devono venire da un'origine in `AUTH_TRUSTED_ORIGINS`. La stessa lista è quella di CORS: solo quelle origini possono leggere le risposte dell'API da un browser.
@@ -163,4 +176,4 @@ Rifatta il 2026-11-14 dopo il passaggio a Better Auth 1.7.25, con gli stessi esi
 
 - **Passkey** con `@better-auth/passkey` (MIT): accesso con impronta o FaceID dopo il primo login via codice. Su Capacitor serve un plugin nativo open source e la configurazione del dominio (`assetlinks.json` per Android, `apple-app-site-association` per iOS).
 - Un dominio per le email.
-- Rate limit su storage condiviso (`rateLimit.storage: 'database'`) se l'API gira su più processi.
+- Rate limit per IP su storage condiviso (`rateLimit.storage: 'database'`) se l'API gira su più processi. I limiti per email sono già nel DB.

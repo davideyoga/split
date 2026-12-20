@@ -1,4 +1,4 @@
-import { GoneException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
 import { GroupService } from '../group/group.service';
 import { NotificationService } from '../notification/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -74,6 +74,9 @@ export class InviteService {
    */
   async preview(token: string, callerPublicId?: string) {
     const invite = await this.findUsable(token);
+    if (callerPublicId) {
+      await this.assertNotRemoved(invite.group.id, { publicId: callerPublicId });
+    }
     const alreadyMember =
       !!callerPublicId &&
       invite.group.usersOnGroup.some((link) => link.user.publicId === callerPublicId);
@@ -103,6 +106,7 @@ export class InviteService {
     if (memberIds.includes(user.id)) {
       return { groupPublicId: group.publicId, joined: false };
     }
+    await this.assertNotRemoved(group.id, { id: user.id });
 
     const joined = await this.prisma.$transaction(async (tx) => {
       // Se era anche stato invitato dalla ricerca, la richiesta non serve piu'.
@@ -122,6 +126,19 @@ export class InviteService {
       return count > 0;
     });
     return { groupPublicId: group.publicId, joined };
+  }
+
+  // Chi e' stato tolto dal gruppo da un altro membro non rientra col link:
+  // 403 INVITE_REMOVED, anche nell'anteprima. Rientra se lo reinvitano
+  // (GroupRequest) e accetta.
+  private async assertNotRemoved(groupId: number, user: { id: number } | { publicId: string }) {
+    const ban = await this.prisma.groupBan.findFirst({
+      where: { groupId, user },
+      select: { id: true },
+    });
+    if (ban) {
+      throw new ForbiddenException({ statusCode: 403, code: 'INVITE_REMOVED', message: 'INVITE_REMOVED' });
+    }
   }
 
   private async findUsable(token: string) {

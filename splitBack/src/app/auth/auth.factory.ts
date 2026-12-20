@@ -5,6 +5,8 @@ import { bearer, emailOTP } from 'better-auth/plugins';
 import type { PrismaClient } from '@prisma/client';
 import type { MailService } from '../mail/mail.service';
 import { authSecret } from './auth-secret';
+import { DEVICE_HEADER, verifyDeviceToken } from './device-token';
+import { LoginLimiter, normalizeEmail, otpHash, type LoginAttemptStore, type LoginLimitResult } from './login-limit';
 import { otpEmail, pickLang } from './otp-email';
 import { provisionalNickname } from './provisional-nickname';
 
@@ -86,6 +88,46 @@ function socialProviders() {
   };
 }
 
+/** I tentativi di login per email e dispositivo nella tabella LoginAttempt. */
+function loginAttemptStore(prisma: PrismaClient): LoginAttemptStore {
+  return {
+    add: async ({ emailKey, deviceKey }, kind, at) =>
+      (await prisma.loginAttempt.create({ data: { emailKey, deviceKey, kind, createdDate: at } })).id,
+    remove: async (id) => {
+      await prisma.loginAttempt.deleteMany({ where: { id } });
+    },
+    since: async ({ emailKey, deviceKey }, kind, since) =>
+      (
+        await prisma.loginAttempt.findMany({
+          where: { emailKey, deviceKey, kind, createdDate: { gt: since } },
+          orderBy: { createdDate: 'asc' },
+          select: { createdDate: true },
+        })
+      ).map((row) => row.createdDate),
+    prune: async (before) => {
+      await prisma.loginAttempt.deleteMany({ where: { createdDate: { lte: before } } });
+    },
+  };
+}
+
+// Errore 429 dei limiti per email (login-limit.ts), con Retry-After.
+function loginLimitError(result: LoginLimitResult): APIError {
+  return new APIError(
+    'TOO_MANY_REQUESTS',
+    { code: result.code, message: result.code },
+    { 'Retry-After': String(result.retryAfterSeconds) },
+  );
+}
+
+// Il codice d'errore di una risposta di Better Auth, se e' un errore.
+function errorCode(returned: unknown): string | undefined {
+  if (returned && typeof returned === 'object' && 'body' in returned) {
+    const body = (returned as { body?: { code?: unknown } }).body;
+    return typeof body?.code === 'string' ? body.code : undefined;
+  }
+  return undefined;
+}
+
 /**
  * Configurazione di Better Auth: login senza password con un codice di 6 cifre
  * via email (plugin emailOTP) o con Google/Apple, sessione passata come Bearer
@@ -93,9 +135,17 @@ function socialProviders() {
  * BETTER_AUTH_SECRET (vedi auth-secret.ts).
  */
 export function createAuth(prisma: PrismaClient, mail: MailService) {
+  const secret = authSecret();
+  // Spenti insieme al rate limit di Better Auth: nei test e2e gli stessi
+  // utenti entrano molte volte in pochi minuti.
+  const limiter = process.env['AUTH_RATE_LIMIT'] !== 'off' ? new LoginLimiter(loginAttemptStore(prisma), secret) : null;
+  // Il dispositivo del token mandato dall'app, se e' valido per questa email.
+  const knownDevice = (ctx: { headers?: Headers }, email: string) =>
+    verifyDeviceToken(secret, email, ctx.headers?.get(DEVICE_HEADER) ?? undefined);
+
   return betterAuth({
     appName: 'Split',
-    secret: authSecret(),
+    secret,
     basePath: '/api/auth',
     baseURL: process.env['BETTER_AUTH_URL'],
     trustedOrigins: trustedOrigins(),
@@ -152,11 +202,53 @@ export function createAuth(prisma: PrismaClient, mail: MailService) {
     // nostre validazioni.
     disabledPaths: ['/update-user'],
     hooks: {
-      // Social solo via ID token (vedi socialProviders): senza, Better Auth
-      // avvierebbe il redirect OAuth, che qui non puo' funzionare.
       before: createAuthMiddleware(async (ctx) => {
+        // Social solo via ID token (vedi socialProviders): senza, Better Auth
+        // avvierebbe il redirect OAuth, che qui non puo' funzionare.
         if (ctx.path === '/sign-in/social' && !ctx.body?.idToken) {
           throw new APIError('BAD_REQUEST', { code: 'ID_TOKEN_REQUIRED', message: 'ID_TOKEN_REQUIRED' });
+        }
+        if (ctx.path === '/email-otp/send-verification-otp') {
+          // Solo codici di accesso: gli altri tipi (verifica email, password
+          // dimenticata) l'app non li usa, e ognuno aveva il suo contatore.
+          if (ctx.body?.type !== 'sign-in') {
+            throw new APIError('BAD_REQUEST', { code: 'INVALID_OTP_TYPE', message: 'INVALID_OTP_TYPE' });
+          }
+          const email = typeof ctx.body?.email === 'string' ? normalizeEmail(ctx.body.email) : '';
+          const limited = email && limiter ? await limiter.beforeCode(email, knownDevice(ctx, email)) : null;
+          if (limited) {
+            throw loginLimitError(limited);
+          }
+        }
+        if (ctx.path === '/sign-in/email-otp' && limiter && typeof ctx.body?.email === 'string') {
+          const email = normalizeEmail(ctx.body.email);
+          const limited = await limiter.beforeSignIn(email, knownDevice(ctx, email));
+          if (limited) {
+            throw loginLimitError(limited);
+          }
+        }
+      }),
+      // Ogni codice sbagliato conta per l'email (o per il dispositivo
+      // conosciuto), qualunque sia l'IP.
+      after: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path === '/sign-in/email-otp' &&
+          limiter &&
+          typeof ctx.body?.email === 'string' &&
+          errorCode(ctx.context.returned) === 'INVALID_OTP'
+        ) {
+          const email = normalizeEmail(ctx.body.email);
+          const deviceId = knownDevice(ctx, email);
+          if (await limiter.failed(email, deviceId)) {
+            // Qualcuno prova a indovinare il codice: chi gestisce l'app puo'
+            // avvisare la persona. Le sue sessioni aperte restano valide, e
+            // dai dispositivi da cui e' gia' entrata il login funziona.
+            console.warn(
+              deviceId === null
+                ? `Login sospeso per 24 ore sui dispositivi sconosciuti: troppi codici sbagliati per ${email}`
+                : `Login sospeso per 24 ore su un dispositivo conosciuto: troppi codici sbagliati per ${email}`,
+            );
+          }
         }
       }),
     },
@@ -171,9 +263,18 @@ export function createAuth(prisma: PrismaClient, mail: MailService) {
             if (!signUpOpen()) {
               throw new APIError('FORBIDDEN', { code: 'SIGN_UP_DISABLED', message: 'SIGN_UP_DISABLED' });
             }
-            return { data: { name: await provisionalNickname(prisma, user.name), needsName: true } };
+            // `image` (la foto del profilo Google, o un campo qualsiasi del
+            // login col codice) non si salva: l'app non la usa, e non ha
+            // limiti di lunghezza.
+            return { data: { name: await provisionalNickname(prisma, user.name), needsName: true, image: null } };
           },
         },
+      },
+      // I token del provider (Google/Apple) non si salvano: l'app non ne chiama
+      // le API, e l'ID token valeva ancora un'ora per entrare.
+      account: {
+        create: { before: async () => ({ data: { idToken: null, accessToken: null, refreshToken: null } }) },
+        update: { before: async () => ({ data: { idToken: null, accessToken: null, refreshToken: null } }) },
       },
     },
     rateLimit: {
@@ -194,7 +295,9 @@ export function createAuth(prisma: PrismaClient, mail: MailService) {
         otpLength: 6,
         expiresIn: OTP_EXPIRES_IN,
         allowedAttempts: 5,
-        storeOTP: 'hashed',
+        // HMAC con il segreto, non lo SHA-256 semplice di 'hashed': chi legge la
+        // tabella Verification non ricava il codice.
+        storeOTP: { hash: async (otp) => otpHash(secret, otp) },
         // Non attesa (lo raccomanda Better Auth, per non rivelare con i tempi di
         // risposta se l'email esiste): un errore di invio finisce solo nel log.
         sendVerificationOTP: async ({ email, otp }, ctx) => {

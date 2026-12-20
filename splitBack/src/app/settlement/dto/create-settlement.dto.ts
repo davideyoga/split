@@ -7,6 +7,7 @@ import {
   Min,
 } from 'class-validator';
 import { MAX_AMOUNT, MAX_PUBLIC_ID_LENGTH, MAX_TEXT_LENGTH } from '../../limits';
+import { IsCleanText } from '../../validation';
 
 // Rimborso: `fromPublicId` da' `amount` a `toPublicId`. Chi lo registra deve
 // essere uno dei due.
@@ -28,5 +29,6 @@ export class CreateSettlementDto {
   @IsOptional()
   @IsString()
   @MaxLength(MAX_TEXT_LENGTH)
+  @IsCleanText()
   note?: string;
 }

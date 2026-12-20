@@ -36,7 +36,9 @@
     "create-error": "Couldn't create the expense, please try again",
     "title-edit": "Edit expense",
     "updated": "Expense updated",
-    "update-error": "Couldn't save the changes, please try again"
+    "update-error": "Couldn't save the changes, please try again",
+    "participant-unavailable": "One of these people can't be added to this expense. Remove them and try again.",
+    "locked": "You can't edit this expense any more. Another participant can."
   },
   "split-shares": {
     "title": "Split",
@@ -72,6 +74,7 @@
     "delete-smart-split-message": "It's part of a smart split: deleting it on its own changes the group members' net balances. It will be removed for all participants. This cannot be undone.",
     "deleted": "Expense deleted",
     "delete-error": "Couldn't delete the expense, please try again",
+    "locked": "You can't delete this expense. Another participant can.",
     "paid": "Paid {{amount}}"
   },
   "expense-history": {
@@ -122,6 +125,8 @@
     "invalid-code": "Wrong code",
     "code-expired": "The code has expired: request a new one",
     "too-many-attempts": "Too many wrong attempts: request a new code",
+    "too-many-codes": "Too many codes requested for this email: wait an hour and try again",
+    "login-locked": "Too many wrong codes for this email: logging in is paused for up to 24 hours. Devices already logged in keep working.",
     "rate-limited": "Too many requests: wait a minute and try again",
     "generic-error": "Something went wrong, please try again",
     "intro": "Log in or create your account: we'll email you a code.",
@@ -265,7 +270,8 @@
     "delete-confirm": "Delete this repayment?",
     "delete-confirm-message": "It will be deleted for both of you and balances will be recalculated. This cannot be undone.",
     "deleted": "Repayment deleted",
-    "delete-error": "Couldn't delete the repayment, please try again"
+    "delete-error": "Couldn't delete the repayment, please try again",
+    "locked": "You can't delete this repayment. The other person can."
   },
   "smart-split": {
     "button": "Simplify debts",
@@ -288,7 +294,8 @@
     "no-debts-title": "No open debts",
     "no-debts-text": "Everyone in the group is settled up.",
     "applied": "Debts simplified",
-    "save-error": "Couldn't create the expenses, please try again. Nothing was changed."
+    "save-error": "Couldn't create the expenses, please try again. Nothing was changed.",
+    "stale-error": "The group's expenses changed in the meantime. Close and open “Simplify debts” again to recalculate. Nothing was changed."
   },
   "categories": {
     "title": "Category",
@@ -408,6 +415,8 @@
       "GROUP_ADDED": "{{actor}} added you to the group “{{group}}”",
       "SETTLEMENT_ADDED_TO_ME": "{{actor}} recorded that they paid you {{amount}}",
       "SETTLEMENT_ADDED_FROM_ME": "{{actor}} recorded that you paid them {{amount}}",
+      "SETTLEMENT_DELETED_TO_ME": "{{actor}} deleted the repayment of {{amount}} they had made to you",
+      "SETTLEMENT_DELETED_FROM_ME": "{{actor}} deleted the repayment of {{amount}} you had made to them",
       "unknown": "You have a new notification",
       "GROUP_JOINED": "{{actor}} joined the group “{{group}}”",
       "GROUP_REQUEST": "{{actor}} invited you to the group “{{group}}”"
@@ -453,11 +462,12 @@
     "error-expired": "The link has expired. Ask whoever sent it for a new one.",
     "error-revoked": "The link was revoked. Ask whoever sent it for a new one.",
     "error-generic": "Couldn't open the invite, please try again",
+    "error-removed": "You were removed from this group, so the link doesn't work for you. A member can invite you again from the group.",
     "go-home": "Go to Split"
   },
   "block": {
     "block-name": "Block {{name}}",
-    "explain": "They won't be able to add you to expenses or find you with the search. Expenses you already share stay.",
+    "explain": "They won't be able to add you to expenses or find you with the search. Expenses and repayments you already share stay, but they can no longer edit or delete them.",
     "blocked": "You blocked {{name}}",
     "error": "Couldn't update the blocked people, please try again",
     "title": "Blocked people",

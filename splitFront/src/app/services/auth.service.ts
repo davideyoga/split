@@ -4,6 +4,7 @@ import { map, Observable } from 'rxjs';
 
 import { User } from '../models/user.model';
 import { environment } from '../../environments/environment';
+import { deviceHeaders } from './device-token';
 import type { AppleUser } from './social-sign-in.service';
 
 const STORAGE_KEY = 'split_auth';
@@ -45,20 +46,22 @@ export class AuthService {
    * Risponde ok anche per un'email non registrata (che riceve il codice solo
    * con la registrazione aperta): dall'esterno non si deve poter scoprire chi
    * ha un account. `lang` sceglie la lingua dell'email.
+   * Da un dispositivo gia' usato le due chiamate portano il suo token
+   * (device-token.ts): i limiti di tentativi del backend lo contano a parte.
    */
   requestCode(email: string, lang: string): Observable<void> {
     return this.http
       .post(
         `${this.baseUrl}/auth/email-otp/send-verification-otp`,
         { email, type: 'sign-in' },
-        { headers: { 'Accept-Language': lang } },
+        { headers: { 'Accept-Language': lang, ...deviceHeaders(email) } },
       )
       .pipe(map(() => undefined));
   }
 
   verifyCode(email: string, otp: string): Observable<User> {
     return this.http
-      .post<SignInResponse>(`${this.baseUrl}/auth/sign-in/email-otp`, { email, otp })
+      .post<SignInResponse>(`${this.baseUrl}/auth/sign-in/email-otp`, { email, otp }, { headers: deviceHeaders(email) })
       .pipe(map((response) => this.storeSession(response)));
   }
 

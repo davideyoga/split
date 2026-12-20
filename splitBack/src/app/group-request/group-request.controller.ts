@@ -8,7 +8,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -17,8 +16,6 @@ import { CreateGroupRequestDto } from './dto/create-group-request.dto';
 import { GroupRequestService } from './group-request.service';
 
 type AuthRequest = Request & { user: AuthUser };
-
-const validation = new ValidationPipe({ whitelist: true });
 
 // Richieste di entrare in un gruppo (2026-11-29). Quelle viste dai membri
 // stanno sotto /group/:publicId come le altre rotte del gruppo; quelle viste
@@ -37,7 +34,7 @@ export class GroupRequestController {
   invite(
     @Req() request: AuthRequest,
     @Param('publicId') publicId: string,
-    @Body(validation) dto: CreateGroupRequestDto,
+    @Body() dto: CreateGroupRequestDto,
   ) {
     return this.groupRequestService.invite(request.user.publicId, publicId, dto.userPublicId);
   }

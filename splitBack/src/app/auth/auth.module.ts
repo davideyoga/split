@@ -3,6 +3,7 @@ import { MailModule } from '../mail/mail.module';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BETTER_AUTH, createAuth } from './auth.factory';
+import { FailedSessionLimit } from './failed-session-limit';
 import { OptionalSessionAuthGuard } from './optional-session-auth.guard';
 import { SessionAuthGuard } from './session-auth.guard';
 
@@ -20,9 +21,10 @@ import { SessionAuthGuard } from './session-auth.guard';
       useFactory: (prisma: PrismaService, mail: MailService) => createAuth(prisma, mail),
       inject: [PrismaService, MailService],
     },
+    FailedSessionLimit,
     SessionAuthGuard,
     OptionalSessionAuthGuard,
   ],
-  exports: [BETTER_AUTH, SessionAuthGuard, OptionalSessionAuthGuard],
+  exports: [BETTER_AUTH, FailedSessionLimit, SessionAuthGuard, OptionalSessionAuthGuard],
 })
 export class AuthModule {}

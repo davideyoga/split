@@ -169,7 +169,7 @@ function toRow(n: AppNotification, mePublicId: string): NotificationRow {
   };
 
   // La spesa: quella attuale se c'e' ancora, altrimenti l'istantanea.
-  const expense = n.expense ?? n.params;
+  const expense = n.expense ?? (n.params && 'description' in n.params ? n.params : null);
   if (expense) {
     row.description = expense.description;
     row.fallbackKey = fallbackKeyOf(expense.categorySlug);
@@ -221,6 +221,18 @@ function toRow(n: AppNotification, mePublicId: string): NotificationRow {
             : 'notifications.type.SETTLEMENT_ADDED_FROM_ME';
         row.cents = toCents(n.settlement.amount);
         row.currency = n.settlement.currency;
+        row.link = ['/tabs/balances'];
+      }
+      break;
+    // Un rimborso eliminato dall'altra persona: il saldo e' cambiato.
+    case 'SETTLEMENT_DELETED':
+      if (n.params && 'toRecipient' in n.params) {
+        row.icon = 'trash-outline';
+        row.key = n.params.toRecipient
+          ? 'notifications.type.SETTLEMENT_DELETED_TO_ME'
+          : 'notifications.type.SETTLEMENT_DELETED_FROM_ME';
+        row.cents = toCents(n.params.amount);
+        row.currency = n.params.currency;
         row.link = ['/tabs/balances'];
       }
       break;

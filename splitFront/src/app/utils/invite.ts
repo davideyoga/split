@@ -34,6 +34,9 @@ export function inviteErrorKey(code: unknown): string {
       return 'join.error-expired';
     case 'INVITE_REVOKED':
       return 'join.error-revoked';
+    // Tolto dal gruppo da un altro membro: rientra solo se lo reinvitano.
+    case 'INVITE_REMOVED':
+      return 'join.error-removed';
     default:
       return 'join.error-generic';
   }

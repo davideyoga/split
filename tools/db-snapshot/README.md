@@ -45,16 +45,20 @@ db-snapshots/neondb_ep-cool-name-123456_2026-11-07_153012_pg17/
 
 È il formato "custom" di `pg_dump`: binario e compresso. Per il DB di oggi pesa circa 50 KB. Contiene tutto lo schema e tutti i dati, compresa `_prisma_migrations`, da cui si vede a quale migrazione era il DB.
 
-**Esclusi i dati di `Session` e `Verification`**, di cui resta solo la tabella vuota:
+**Esclusi i dati di `Session`, `Verification`, `PushDevice` e `LoginAttempt`**, di cui resta solo la tabella vuota:
 
 - `Session` contiene i token delle sessioni in chiaro, e con uno di quelli si entra come quell'utente per 30 giorni;
-- `Verification` contiene solo codici di login che scadono in 10 minuti.
+- `Verification` contiene solo codici di login che scadono in 10 minuti;
+- `PushDevice` contiene endpoint e chiavi delle push di ogni browser;
+- `LoginAttempt` (limiti del login per email) dura 24 ore e in una copia non serve.
 
-Conseguenza: dopo un ripristino tutti devono rifare il login.
+`Account` invece si copia: dal 2026-12-17 non contiene piu' i token di Google o Apple, che non si salvano (vedi [doc/Auth.md](../../doc/Auth.md)).
+
+Conseguenza: dopo un ripristino tutti devono rifare il login, e riattivare le push dal Profilo.
 
 ### I CSV
 
-Un file per tabella, con una riga di intestazione con i nomi delle colonne. `Session` e `Verification` non hanno un file, perché il dump non ne contiene i dati.
+Un file per tabella, con una riga di intestazione con i nomi delle colonne. Le tabelle escluse non hanno un file, perché il dump non ne contiene i dati.
 
 - **Formato:** UTF-8, separatore virgola, valori tra virgolette solo se serve. È lo stesso CSV che produce Postgres con `COPY … CSV HEADER`, byte per byte (verificato).
 - **NULL e testo vuoto:** NULL è un campo vuoto, il testo vuoto è `""`.
@@ -126,10 +130,10 @@ Gli script non contengono un elenco di tabelle o colonne: leggono quello che c'�
 - **Nuova versione di Postgres su Neon:** lo script la legge a ogni esecuzione e usa l'immagine Docker giusta, scaricata la prima volta.
 - **Snapshot vecchi:** restano validi e si ripristinano con lo schema di allora. Dopo il ripristino, `prisma migrate deploy` lo porta allo schema attuale; lo script lo ricorda.
 
-**L'unica cosa da tenere d'occhio è `SKIP_DATA` in `snapshot.mts`**, la lista delle tabelle di cui non si salvano i dati (oggi `Session` e `Verification`):
+**L'unica cosa da tenere d'occhio è `SKIP_DATA` in `snapshot.mts`**, la lista delle tabelle di cui non si salvano i dati (oggi `Session`, `Verification`, `PushDevice` e `LoginAttempt`):
 
-- se una tabella nuova contiene segreti, per esempio token di accesso o di login social in `Account`, va aggiunta a quella lista;
-- se `Session` o `Verification` cambiano nome, la lista va aggiornata: con un nome che non esiste più, `pg_dump` non dà errore e salva i dati della tabella rinominata.
+- se una tabella nuova contiene segreti, per esempio token di accesso, va aggiunta a quella lista;
+- se una di quelle tabelle cambia nome, la lista va aggiornata: con un nome che non esiste più, `pg_dump` non dà errore e salva i dati della tabella rinominata.
 
 ## Come funziona
 

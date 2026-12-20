@@ -97,11 +97,27 @@ authorization test.
 - `PATCH` moving an expense into a group the editor isn't a member of.
 - `POST /api/settlement` where the caller is neither `from` nor `to`.
 - `POST /api/expense/batch`: one bad item among good ones must roll back all.
+- Balancing expenses (category `smart-split`, they notify nobody): accepted
+  only from the batch and only if they equal the plan the server recomputes
+  (`expense/smart-split-plan.ts`, since 2026-12-17). Try `POST /api/expense`,
+  a `PATCH` to/of that category, invented shares, a mixed batch, a batch
+  without a group: all must be `400 SMART_SPLIT_*`.
+- A member removed by another member must get `403 INVITE_REMOVED` from the
+  group's invite link (preview and join), until re-invited (`GroupBan`).
+- Blocks (since 2026-12-17): if A blocks B, B must get `403 EXPENSE_LOCKED` on
+  `PATCH`/`DELETE` of any expense where A is a contributor, `403
+  SETTLEMENT_LOCKED` on deleting a repayment with A, and `400
+  PARTICIPANT_UNAVAILABLE` when putting A into an expense, also as a ticked
+  member of a shared group. Smart-split batches are exempt (plan verified).
 
 **Data exposure**
 - No response may contain a full `User` (email, internal `id`, auth fields):
   expense responses go through `USER_SELECT` = `{ publicId, nickName }`.
   Check every endpoint, including error bodies and Better Auth's own routes.
+- No internal int ids in expense responses (`toResponse` allowlist since
+  2026-12-17: no `id`, `createdById`, `paidById`, `groupId`, `categoryId`,
+  contribution `id`). The login response still carries the caller's own
+  `user.id` (Better Auth): known, minor.
 - `GET /api/user?q=` : exact match only since 2026-10-25 (nickname without
   case, or email). Check that partial and wildcard queries (`q=a`, `q=%`,
   `q=_`, `q=%@%`) return nothing, and that the response never contains the
@@ -112,9 +128,20 @@ authorization test.
   that is a product decision, not a finding.
 
 **Better Auth / login**
-- OTP brute force: 5 wrong attempts must burn the code; check whether
-  requesting a new code resets the counter and how that combines with the
-  rate limit (3 sends / minute / IP) — compute the realistic guessing rate.
+- OTP brute force: 5 wrong attempts must burn the code, and since 2026-12-17
+  the per-email limits (`auth/login-limit.ts`, table `LoginAttempt`: 5 codes
+  per hour, 20 wrong codes per 24 hours, any IP) must hold even when the IP
+  changes. They are off with `AUTH_RATE_LIMIT=off`, so test them on a stack
+  with the limits on and `AUTH_TRUSTED_PROXIES=127.0.0.1,::1` to simulate
+  several IPs with `X-Forwarded-For`. Anyone can lock an email's login for up
+  to 24 hours, but since 2026-12-19 only from unknown devices: a request with
+  a valid `X-Split-Device` token (`auth/device-token.ts`, issued by
+  `POST /api/user/me/device` with a session) has its own bucket. Check that a
+  forged token, an expired one or one issued for another email falls back to
+  the email's bucket, and that the endpoint needs a session.
+- Only the 4 routes in `AUTH_ROUTES` (`auth/auth-request.ts`) may answer
+  under `/api/auth/*`; everything else `404`. After a Better Auth upgrade,
+  check that no new route slipped through. Body cap 16 KB (`413`).
 - User enumeration: same status/body/timing for known vs unknown email on
   `send-verification-otp` and `sign-in/email-otp`.
 - `x-split-client-ip`: confirm a client-supplied value is overwritten in
@@ -125,9 +152,12 @@ authorization test.
 - Session: token still valid after `sign-out`? after deleting the user row?
 
 **Input validation**
-- Controllers use `new ValidationPipe()` **without** `whitelist` /
-  `forbidNonWhitelisted`: check whether extra body fields (e.g. `createdById`,
-  `ownerId`, `id`) can reach a Prisma `data:` object (mass assignment).
+- A global `ValidationPipe({ whitelist: true })` and `RejectNulPipe` (U+0000
+  → `400`) sit in `main.ts` since 2026-12-17: check that extra body fields
+  (e.g. `createdById`, `ownerId`, `id`) can't reach a Prisma `data:` object
+  (mass assignment), that `null` in a `PATCH` field gives `400` (not `500`),
+  and that names/texts with control or bidi characters are refused
+  (`validation.ts`).
 - Amount/share edge cases: negative, `0`, `1e21`, `"NaN"`, 3 decimals, very
   long strings, arrays of 10k ids, unicode in descriptions and nicknames
   (rules in `splitBack/src/app/user/nickname.ts`).
@@ -146,7 +176,13 @@ authorization test.
   (since 2026-10-11, same list as Better Auth's `trustedOrigins`): check that
   a foreign `Origin` gets no `Access-Control-Allow-Origin`, and that no
   `credentials: true` has crept in.
-- Security headers on the API (helmet or equivalent is absent?).
+- Security headers on the API (`security-headers.ts` since 2026-12-17:
+  nosniff, frame denial, `default-src 'none'`, no-referrer, HSTS, no-store,
+  no `X-Powered-By`). The static site's CSP is configured on Render, not in
+  the repo: check it on the deployed site only passively.
+- Invalid Bearer tokens: above 30 per minute per IP the guards answer `429`
+  before the DB query (`auth/failed-session-limit.ts`); a valid token from
+  the same IP is refused for that minute too (accepted price).
 - Secrets committed in the working tree (`git grep` for keys/passwords;
   history before `46a7c9f` contains **already rotated** values — don't report
   those again).
@@ -159,10 +195,19 @@ authorization test.
   TODO before beta).
 - `GET /api/group/:publicId` answers `403` vs `404` (existence leak accepted).
 - Session token in `localStorage` (no httpOnly cookie, by design: Bearer only).
-- Rate limiter in memory, per process; socket IP only (behind a proxy it
-  becomes the proxy's IP — TODO before beta).
+- Per-IP rate limiters in memory, per process (the per-email login limits
+  are in the DB). Behind Render the IP comes from `AUTH_TRUSTED_PROXIES`.
 - Look-alike nicknames and nickname reuse right after a rename.
-- Hard delete of expenses with no audit trail.
+- Hard delete of expenses (soft delete rejected by the user on 2026-12-15;
+  the others get `EXPENSE_DELETED`).
+- A contributor who left or was removed from a group can still edit the
+  expenses they have a share in (documented in CLAUDE.md, "Edit and delete";
+  every edit is notified and kept in the expense history), including ticking
+  members who joined the group after they left (confirmed by the user on
+  2026-12-17: the newcomer gets `EXPENSE_ADDED`).
+- A blocked user can infer the block from `EXPENSE_LOCKED` /
+  `SETTLEMENT_LOCKED`, or from a group member they can't tick (the price of
+  making shared expenses read-only for them, the user's choice of 2026-12-17).
 
 ## Report format
 

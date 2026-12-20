@@ -38,6 +38,18 @@ export class FixedWindowLimiter {
     return Math.max(1, Math.ceil((window.start + window.windowMs - now) / 1000));
   }
 
+  /**
+   * Come `hit`, ma senza contare: 0 se `subject` ha ancora richieste per
+   * `rule`, altrimenti fra quanti secondi si riapre la finestra.
+   */
+  peek(subject: string, rule: RateRule, now = Date.now()): number {
+    const window = this.windows.get(`${rule.name}:${subject}`);
+    if (!window || now - window.start >= window.windowMs || window.count < rule.max) {
+      return 0;
+    }
+    return Math.max(1, Math.ceil((window.start + window.windowMs - now) / 1000));
+  }
+
   /** Quante finestre sono in memoria (per i test). */
   get size(): number {
     return this.windows.size;

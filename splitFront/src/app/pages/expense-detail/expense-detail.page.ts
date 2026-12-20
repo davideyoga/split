@@ -207,9 +207,12 @@ export class ExpenseDetailPage implements OnInit {
         await this.presentToast('expense-detail.deleted', 'success');
         this.navCtrl.navigateBack(this.backHref);
       },
-      error: async () => {
+      error: async (err: HttpErrorResponse) => {
         this.deleting = false;
-        await this.presentToast('expense-detail.delete-error', 'danger');
+        await this.presentToast(
+          err.error?.code === 'EXPENSE_LOCKED' ? 'expense-detail.locked' : 'expense-detail.delete-error',
+          'danger',
+        );
       },
     });
   }

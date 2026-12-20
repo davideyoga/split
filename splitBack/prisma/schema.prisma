@@ -47,6 +47,7 @@ model User {
   groupRequests        GroupRequest[]        @relation("GroupRequestUser")
   groupRequestsSent    GroupRequest[]        @relation("GroupRequestInvitedBy")
   expenseChanges       ExpenseChange[]
+  groupBans            GroupBan[]
 }
 
 // Tabelle di Better Auth (login con codice via email). Gli id sono interi
@@ -194,6 +195,7 @@ model Group {
   notifications Notification[]
   invites       GroupInvite[]
   requests      GroupRequest[]
+  bans          GroupBan[]
 }
 
 // Categorie delle spese. ownerId null = categoria preconfigurata di sistema,
@@ -353,4 +355,38 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+// Chi e' stato tolto da un gruppo da un altro membro (2026-12-17): non
+// rientra col link d'invito, che dopo l'espulsione era ancora valido.
+// Rientra solo se un membro lo invita di nuovo e lui accetta (GroupRequest):
+// accettare cancella la riga. Chi esce da solo non ne ha una.
+model GroupBan {
+  id          Int      @id @default(autoincrement())
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId     Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  createdDate DateTime @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+// Codici di accesso chiesti e tentativi sbagliati, per email (2026-12-17,
+// auth/login-limit.ts): il limite per IP di Better Auth da solo si aggira
+// cambiando IP. L'email non c'e' in chiaro: `emailKey` e' un HMAC con
+// BETTER_AUTH_SECRET. Le righe servono 24 ore, poi si cancellano.
+model LoginAttempt {
+  id          Int      @id @default(autoincrement())
+  emailKey    String
+  // HMAC del dispositivo conosciuto (auth/device-token.ts) che ha fatto il
+  // tentativo; null = dispositivo sconosciuto. Ognuno ha i suoi limiti.
+  deviceKey   String?
+  // 'code' (codice mandato) | 'failure' (codice sbagliato)
+  kind        String
+  createdDate DateTime @default(now())
+
+  @@index([emailKey, deviceKey, kind, createdDate])
+  @@index([createdDate])
 }

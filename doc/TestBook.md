@@ -203,7 +203,7 @@ Prima di iniziare **D** fa login dalla pagina di login (`dario2@testbook.test`) 
 ### B-01 · Bloccare dal dettaglio di una spesa
 - **C**: Notifiche → "Dario.T2 ti ha aggiunto a “Taxi” (12,00 €)" → tocca la riga → nel dettaglio, sotto "PARTECIPANTI", tocca la riga di **Dario.T2**.
 - **Atteso:**
-  - si apre un menu con "Dario.T2", la spiegazione "Non potrà più aggiungerti a spese né trovarti con la ricerca. Le spese che avete già in comune restano.", **Blocca Dario.T2** in rosso e **Annulla**;
+  - si apre un menu con "Dario.T2", la spiegazione "Non potrà più aggiungerti a spese né trovarti con la ricerca. Spese e rimborsi che avete già in comune restano, ma non potrà più modificarli né eliminarli.", **Blocca Dario.T2** in rosso e **Annulla**;
   - toccando invece la riga di Carla.T2 (te stessa) non succede niente.
 - Tocca **Blocca Dario.T2**.
 - **Atteso:** toast "Hai bloccato Dario.T2".
@@ -218,12 +218,14 @@ Prima di iniziare **D** fa login dalla pagina di login (`dario2@testbook.test`) 
 - **C**: anche fra i contatti di Carla non c'è Dario.T2.
 - [ ] OK
 
-### B-03 · La spesa in comune resta, ma senza notifiche
+### B-03 · La spesa in comune resta, ma Dario non la tocca più
 - **D**: apri Taxi → matita → importo `16` → Salva.
 - **Atteso:**
-  - il salvataggio riesce, perché la spesa era già in comune;
-  - **C** non riceve "ha modificato";
-  - nel tab Saldi di C, verso Dario.T2, il debito è salito a 8,00 €.
+  - sotto il modulo compare "Non puoi più modificare questa spesa. Può farlo un altro partecipante." e la spesa resta a 12,00 €;
+  - chiudi con Annulla, poi cestino → **Elimina**: toast "Non puoi eliminare questa spesa. Può farlo un altro partecipante.";
+  - **C** non riceve niente, e nel tab Saldi di C il debito verso Dario.T2 resta 6,00 €.
+- **C**: apri Taxi → matita → importo `16` → Salva.
+- **Atteso:** il salvataggio riesce (chi ha bloccato modifica come prima).
 - [ ] OK
 
 ### B-04 · Sbloccare dal Profilo

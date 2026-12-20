@@ -32,6 +32,7 @@ import {
 } from 'ionicons/icons';
 
 import { AuthService } from '../../services/auth.service';
+import { forgetDeviceToken } from '../../services/device-token';
 import { AppLang, LanguageService } from '../../services/language.service';
 import { needsHomeScreenInstall, PushService } from '../../services/push.service';
 import { BlockedUsersModal } from './blocked-users/blocked-users.modal';
@@ -180,6 +181,11 @@ export class ProfilePage {
     await modal.present();
     const { role } = await modal.onWillDismiss();
     if (role === 'deleted') {
+      // Il token del dispositivo e' legato all'email, che non e' piu' dell'account.
+      const email = this.authService.currentUser()?.email;
+      if (email) {
+        forgetDeviceToken(email);
+      }
       // Solo stato locale, niente signOut(): la sessione sul server non c'e' piu'.
       this.authService.logout();
       this.navCtrl.navigateRoot('/login');

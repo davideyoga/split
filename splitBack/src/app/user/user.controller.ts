@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   Patch,
@@ -10,10 +11,11 @@ import {
   Query,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { authSecret } from '../auth/auth-secret';
 import type { AuthUser } from '../auth/auth-user';
+import { DEVICE_HEADER, issueDeviceToken, verifyDeviceToken } from '../auth/device-token';
 import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { AccountDeletionService } from './account-deletion.service';
 import { BlockUserDto } from './dto/block-user.dto';
@@ -62,7 +64,7 @@ export class UserController {
   @Post('blocks')
   @HttpCode(204)
   @UseGuards(SessionAuthGuard)
-  async block(@Req() request: AuthRequest, @Body(new ValidationPipe({ whitelist: true })) dto: BlockUserDto) {
+  async block(@Req() request: AuthRequest, @Body() dto: BlockUserDto) {
     await this.userService.block(request.user.publicId, dto.publicId);
   }
 
@@ -77,8 +79,22 @@ export class UserController {
   // disabilitato perche' salterebbe le regole di nickname.ts.
   @Patch('me')
   @UseGuards(SessionAuthGuard)
-  updateMe(@Req() request: AuthRequest, @Body(new ValidationPipe()) dto: UpdateMeDto) {
+  updateMe(@Req() request: AuthRequest, @Body() dto: UpdateMeDto) {
     return this.userService.updateMe(request.user.publicId, dto.nickName);
+  }
+
+  // Token del dispositivo (auth/device-token.ts): l'app lo chiede dopo ogni
+  // login e lo rinnova quando ha piu' di una settimana. Con un token ancora
+  // valido nell'header resta lo stesso dispositivo, con i suoi contatori.
+  // Serve una sessione: chi attacca un'email non ne ha una.
+  @Post('me/device')
+  @HttpCode(200)
+  @UseGuards(SessionAuthGuard)
+  deviceToken(@Req() request: AuthRequest, @Headers(DEVICE_HEADER) current?: string) {
+    const secret = authSecret();
+    const { email } = request.user;
+    const deviceId = verifyDeviceToken(secret, email, current) ?? undefined;
+    return { deviceToken: issueDeviceToken(secret, email, new Date(), deviceId) };
   }
 
   // Definitiva: effetti in account-deletion.service.ts.

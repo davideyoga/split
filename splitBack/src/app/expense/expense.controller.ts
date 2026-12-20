@@ -9,7 +9,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -20,9 +19,9 @@ import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpenseService } from './expense.service';
 
-// whitelist: i campi che i DTO non dichiarano (per esempio `createdDate`, che
-// imposta solo il DB) vengono scartati prima di arrivare al service.
-const validation = new ValidationPipe({ whitelist: true });
+// I body passano dalla ValidationPipe globale (main.ts) con whitelist: i campi
+// che i DTO non dichiarano (per esempio `createdDate`, che imposta solo il DB)
+// vengono scartati prima di arrivare al service.
 
 // Impostato da SessionAuthGuard.
 type AuthRequest = Request & { user: AuthUser };
@@ -61,7 +60,7 @@ export class ExpenseController {
 
   @Post()
   @UseGuards(SessionAuthGuard)
-  create(@Req() request: Request, @Body(validation) dto: CreateExpenseDto) {
+  create(@Req() request: Request, @Body() dto: CreateExpenseDto) {
     const creator = request['user'] as AuthUser;
     return this.expenseService.create(creator.publicId, dto);
   }
@@ -72,7 +71,7 @@ export class ExpenseController {
   @ExtraRateLimit(EXPENSE_BATCH)
   createMany(
     @Req() request: Request,
-    @Body(validation) dto: CreateExpenseBatchDto,
+    @Body() dto: CreateExpenseBatchDto,
   ) {
     const creator = request['user'] as AuthUser;
     return this.expenseService.createMany(creator.publicId, dto.expenses);
@@ -83,7 +82,7 @@ export class ExpenseController {
   update(
     @Req() request: Request,
     @Param('publicId') publicId: string,
-    @Body(validation) dto: UpdateExpenseDto,
+    @Body() dto: UpdateExpenseDto,
   ) {
     const user = request['user'] as AuthUser;
     return this.expenseService.update(user.publicId, publicId, dto);

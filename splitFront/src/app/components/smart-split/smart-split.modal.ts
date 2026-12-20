@@ -1,4 +1,5 @@
 import { Component, inject, Input, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   IonButton,
   IonButtons,
@@ -148,9 +149,13 @@ export class SmartSplitModal implements OnInit {
         await toast.present();
         this.modalCtrl.dismiss(created, 'applied');
       },
-      error: () => {
+      // SMART_SPLIT_STALE: il server ricalcola il piano e non coincide piu'
+      // (spese del gruppo cambiate dopo l'apertura, o un altro membro l'ha
+      // appena applicato).
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.errorMessage = 'smart-split.save-error';
+        this.errorMessage =
+          error.error?.code === 'SMART_SPLIT_STALE' ? 'smart-split.stale-error' : 'smart-split.save-error';
       },
     });
   }

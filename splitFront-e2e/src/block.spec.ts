@@ -6,6 +6,11 @@ import { apiLogin, createExpense, createGroup, loginAs, USERS, type Session } fr
 
 // "Blocca" ed "Esci dal gruppo" (2026-11-07, doc/InvitiGruppo.md): senza amici
 // ne' richieste, sono la difesa contro chi ti aggiunge a spese che non vuoi.
+// Dal 2026-12-17 chi e' bloccato non tocca piu' spese e rimborsi in comune.
+
+async function errorCode(response: { json(): Promise<unknown> }): Promise<string | undefined> {
+  return ((await response.json()) as { code?: string }).code;
+}
 
 function auth(session: Session) {
   return { headers: { Authorization: `Bearer ${session.accessToken}` } };
@@ -68,33 +73,78 @@ test('blocco via API: ricerca, contatti, spese, rimborsi e notifiche', async ({ 
 
   // Non puo' metterlo in una spesa nuova ne' registrare un rimborso con lui:
   // stesso errore di un utente che non esiste.
+  const unknownUser = await request.post(`${API_URL}/expense`, {
+    ...auth(macchia),
+    data: { amount: 5, participantPublicIds: ['00000000-0000-4000-8000-000000000000'] },
+  });
   const newExpense = await request.post(`${API_URL}/expense`, {
     ...auth(macchia),
     data: { amount: 5, description: 'Caffe', participantPublicIds: [filo.user.publicId] },
   });
   expect(newExpense.status()).toBe(400);
+  expect(await errorCode(newExpense)).toBe('PARTICIPANT_UNAVAILABLE');
+  expect(await errorCode(unknownUser)).toBe('PARTICIPANT_UNAVAILABLE');
   const settlement = await request.post(`${API_URL}/settlement`, {
     ...auth(macchia),
     data: { fromPublicId: macchia.user.publicId, toPublicId: filo.user.publicId, amount: 5 },
   });
   expect(settlement.status()).toBe(400);
 
-  // Quello che c'era resta: la spesa in comune si modifica e il gruppo si usa,
-  // ma a Filo non arriva niente.
+  // Nemmeno come membro del gruppo in comune: la spesa del gruppo si fa senza di lui.
+  const withFilo = await request.post(`${API_URL}/expense`, {
+    ...auth(macchia),
+    data: { amount: 40, description: 'Refurtiva', groupPublicId: group.publicId },
+  });
+  expect(withFilo.status()).toBe(400);
+  expect(await errorCode(withFilo)).toBe('PARTICIPANT_UNAVAILABLE');
+  await createExpense(request, macchia, {
+    amount: 40,
+    description: 'Refurtiva',
+    groupPublicId: group.publicId,
+    groupMemberPublicIds: [macchia.user.publicId],
+  });
+
+  // La spesa in comune da prima resta, ma Macchia.Nera non la modifica ne' la
+  // elimina piu' (prima la cambiava senza che a Filo arrivasse niente).
   const edited = await request.patch(`${API_URL}/expense/${dinner.publicId}`, { ...auth(macchia), data: { amount: 30 } });
-  expect(edited.ok()).toBeTruthy();
-  await createExpense(request, macchia, { amount: 40, description: 'Refurtiva', groupPublicId: group.publicId });
+  expect(edited.status()).toBe(403);
+  expect(await errorCode(edited)).toBe('EXPENSE_LOCKED');
+  const deleted = await request.delete(`${API_URL}/expense/${dinner.publicId}`, auth(macchia));
+  expect(deleted.status()).toBe(403);
+  expect(await errorCode(deleted)).toBe('EXPENSE_LOCKED');
+  // Filo invece la modifica, e registra un rimborso con Macchia.Nera.
+  const editedByFilo = await request.patch(`${API_URL}/expense/${dinner.publicId}`, {
+    ...auth(filo),
+    data: { amount: 24 },
+  });
+  expect(editedByFilo.ok()).toBeTruthy();
+  const repayment = await request.post(`${API_URL}/settlement`, {
+    ...auth(filo),
+    data: { fromPublicId: filo.user.publicId, toPublicId: macchia.user.publicId, amount: 12 },
+  });
+  expect(repayment.ok()).toBeTruthy();
+  const { publicId: repaymentId } = (await repayment.json()) as { publicId: string };
+  // Il rimborso lo elimina solo Filo.
+  const repaymentByMacchia = await request.delete(`${API_URL}/settlement/${repaymentId}`, auth(macchia));
+  expect(repaymentByMacchia.status()).toBe(403);
+  expect(await errorCode(repaymentByMacchia)).toBe('SETTLEMENT_LOCKED');
+  expect((await request.delete(`${API_URL}/settlement/${repaymentId}`, auth(filo))).status()).toBe(204);
   expect(await newNotificationTypes(request, filo, before)).toEqual([]);
 
   // Sbloccato, tutto torna come prima.
   const unblocked = await request.delete(`${API_URL}/user/blocks/${macchia.user.publicId}`, auth(filo));
   expect(unblocked.status()).toBe(204);
+  const editedAgain = await request.patch(`${API_URL}/expense/${dinner.publicId}`, {
+    ...auth(macchia),
+    data: { amount: 20 },
+  });
+  expect(editedAgain.ok()).toBeTruthy();
   await createExpense(request, macchia, {
     amount: 6,
     description: 'Caffe',
     participantPublicIds: [filo.user.publicId],
   });
-  expect(await newNotificationTypes(request, filo, before)).toEqual(['EXPENSE_ADDED']);
+  expect((await newNotificationTypes(request, filo, before)).sort()).toEqual(['EXPENSE_ADDED', 'EXPENSE_UPDATED']);
 });
 
 test('blocco dal dettaglio della spesa, sblocco dal Profilo', async ({ page }) => {
@@ -112,7 +162,16 @@ test('blocco dal dettaglio della spesa, sblocco dal Profilo', async ({ page }) =
     .getByRole('button', { name: t('block.block-name', { name: 'Macchia.Nera' }) })
     .click();
   await expect(toast(page, t('block.blocked', { name: 'Macchia.Nera' }))).toBeVisible();
+  const expensePath = new URL(page.url()).pathname;
 
+  // Macchia.Nera, bloccato, prova a eliminare la cena: l'app spiega che non puo'.
+  await loginAs(page, USERS.macchianera);
+  await page.goto(expensePath);
+  await visible(page.getByRole('button', { name: t('expense-detail.delete') })).click();
+  await page.locator('ion-alert').getByRole('button', { name: t('expense-detail.delete') }).click();
+  await expect(toast(page, t('expense-detail.locked'))).toBeVisible();
+
+  await loginAs(page, USERS.filo);
   await page.goto('/profile');
   await page.getByRole('button', { name: t('profile.blocked') }).click();
   await expect(topModal(page).getByText('Macchia.Nera')).toBeVisible();

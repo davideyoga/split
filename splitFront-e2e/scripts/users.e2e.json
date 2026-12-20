@@ -49,5 +49,9 @@
   { "email": "bubbo@disney.test", "nickName": "Bubbo" },
   { "email": "brontolo@disney.test", "nickName": "Brontolo" },
   { "email": "cucciolo@disney.test", "nickName": "Cucciolo" },
-  { "email": "mammolo@disney.test", "nickName": "Mammolo" }
+  { "email": "mammolo@disney.test", "nickName": "Mammolo" },
+  { "email": "atomino@disney.test", "nickName": "Atomino" },
+  { "email": "ludwig@disney.test", "nickName": "Ludwig" },
+  { "email": "pinocchio@disney.test", "nickName": "Pinocchio" },
+  { "email": "bambi@disney.test", "nickName": "Bambi" }
 ]

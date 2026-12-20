@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { authSecret } from '../auth/auth-secret';
+import { emailKey } from '../auth/login-limit';
 import { deleteEmptyGroups } from '../group/empty-groups';
 import { PrismaService } from '../prisma/prisma.service';
 import { DELETED_NICKNAME_PREFIX } from './nickname';
@@ -62,10 +64,12 @@ export class AccountDeletionService {
           data: { revokedAt: now },
         });
         await tx.userOnGroup.deleteMany({ where: { userId: me.id } });
-        // Le richieste ricevute e quelle mandate agli altri.
+        // Le richieste ricevute e quelle mandate agli altri, e i gruppi da cui
+        // era stato tolto.
         await tx.groupRequest.deleteMany({
           where: { OR: [{ userId: me.id }, { invitedById: me.id }] },
         });
+        await tx.groupBan.deleteMany({ where: { userId: me.id } });
 
         // Quello che serve solo a questa persona. Le righe di Verification
         // hanno l'email in chiaro nell'identificatore: `<tipo>-otp-<email>`.
@@ -73,6 +77,11 @@ export class AccountDeletionService {
         await tx.account.deleteMany({ where: { userId: me.id } });
         await tx.verification.deleteMany({
           where: { identifier: { endsWith: `-otp-${me.email}` } },
+        });
+        // I tentativi di login recenti (login-limit.ts), legati all'email
+        // tramite il suo HMAC.
+        await tx.loginAttempt.deleteMany({
+          where: { emailKey: emailKey(authSecret(), me.email) },
         });
         await tx.userBlock.deleteMany({
           where: { OR: [{ blockerId: me.id }, { blockedId: me.id }] },

@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   AlertController,
   IonButton,
@@ -177,8 +178,11 @@ export class BalancesPage {
         await this.presentToast('settlements.deleted', 'success');
         this.loadAll();
       },
-      error: async () => {
-        await this.presentToast('settlements.delete-error', 'danger');
+      error: async (err: HttpErrorResponse) => {
+        await this.presentToast(
+          err.error?.code === 'SETTLEMENT_LOCKED' ? 'settlements.locked' : 'settlements.delete-error',
+          'danger',
+        );
       },
     });
   }

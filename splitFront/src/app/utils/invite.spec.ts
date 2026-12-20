@@ -29,6 +29,7 @@ describe('inviteErrorKey', () => {
     expect(inviteErrorKey('INVITE_NOT_FOUND')).toBe('join.error-not-found');
     expect(inviteErrorKey('INVITE_EXPIRED')).toBe('join.error-expired');
     expect(inviteErrorKey('INVITE_REVOKED')).toBe('join.error-revoked');
+    expect(inviteErrorKey('INVITE_REMOVED')).toBe('join.error-removed');
     expect(inviteErrorKey(undefined)).toBe('join.error-generic');
   });
 });

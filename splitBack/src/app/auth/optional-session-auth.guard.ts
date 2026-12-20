@@ -1,7 +1,8 @@
 import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { BETTER_AUTH, type Auth } from './auth.factory';
 import type { AuthUser } from './auth-user';
+import { FailedSessionLimit } from './failed-session-limit';
 
 /**
  * Come SessionAuthGuard, ma per le rotte pubbliche: con una sessione valida
@@ -10,7 +11,10 @@ import type { AuthUser } from './auth-user';
  */
 @Injectable()
 export class OptionalSessionAuthGuard implements CanActivate {
-  constructor(@Inject(BETTER_AUTH) private readonly auth: Auth) {}
+  constructor(
+    @Inject(BETTER_AUTH) private readonly auth: Auth,
+    private readonly failedSessions: FailedSessionLimit,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request & { user?: AuthUser }>();
@@ -18,9 +22,12 @@ export class OptionalSessionAuthGuard implements CanActivate {
     if (!authorization) {
       return true;
     }
+    this.failedSessions.assertAllowed(request, context.switchToHttp().getResponse<Response>());
     // Solo l'header Authorization, mai i cookie (vedi SessionAuthGuard).
     const session = await this.auth.api.getSession({ headers: new Headers({ authorization }) });
-    if (session) {
+    if (!session) {
+      this.failedSessions.failed(request);
+    } else {
       request.user = {
         publicId: session.user.publicId as string,
         nickName: session.user.name,

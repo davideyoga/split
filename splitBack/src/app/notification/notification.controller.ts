@@ -6,7 +6,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -19,8 +18,6 @@ import { PushSender } from './push/push-sender';
 
 // Il SessionAuthGuard mette l'utente del token in `request.user`.
 type AuthRequest = Request & { user: AuthUser };
-
-const validation = new ValidationPipe({ whitelist: true });
 
 // Le notifiche si leggono e si segnano come lette, non si creano da qui: le
 // creano i servizi delle azioni (spese, gruppi, rimborsi). Da qui ogni utente
@@ -49,7 +46,7 @@ export class NotificationController {
   @Post('read')
   @HttpCode(200)
   @UseGuards(SessionAuthGuard)
-  markRead(@Req() request: AuthRequest, @Body(validation) dto: MarkReadDto) {
+  markRead(@Req() request: AuthRequest, @Body() dto: MarkReadDto) {
     return this.notificationService.markRead(request.user.publicId, dto.publicIds);
   }
 
@@ -64,7 +61,7 @@ export class NotificationController {
   @Post('push/subscribe')
   @HttpCode(204)
   @UseGuards(SessionAuthGuard)
-  subscribe(@Req() request: AuthRequest, @Body(validation) dto: PushSubscribeDto) {
+  subscribe(@Req() request: AuthRequest, @Body() dto: PushSubscribeDto) {
     return this.pushDevices.subscribe(request.user.publicId, dto);
   }
 
@@ -73,7 +70,7 @@ export class NotificationController {
   @Post('push/unsubscribe')
   @HttpCode(204)
   @UseGuards(SessionAuthGuard)
-  unsubscribe(@Req() request: AuthRequest, @Body(validation) dto: PushUnsubscribeDto) {
+  unsubscribe(@Req() request: AuthRequest, @Body() dto: PushUnsubscribeDto) {
     return this.pushDevices.unsubscribe(request.user.publicId, dto.endpoint);
   }
 }

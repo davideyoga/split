@@ -21,13 +21,15 @@ import {
   type ExpenseChanges,
   type ExpenseState,
 } from './expense-history';
+import { planRebalance, samePlan, type PlannedExpense } from './smart-split-plan';
 
 // Degli utenti collegati a una spesa si espongono solo publicId e nickName:
 // includere la riga intera mandava email, id interno e refreshToken di ogni
 // partecipante a chiunque vedesse la spesa.
 const USER_SELECT = { publicId: true, nickName: true } as const;
 
-// Forma unica delle spese restituite dall'API (liste, dettaglio, modifica).
+// Cosa si legge di una spesa per rispondere (liste, dettaglio, modifica). Esce
+// dall'API solo quello che sceglie toResponse.
 const EXPENSE_INCLUDE = {
   createdBy: { select: USER_SELECT },
   paidBy: { select: USER_SELECT },
@@ -42,7 +44,7 @@ const EXPENSE_INCLUDE = {
     },
   },
   expenseContributions: {
-    select: { id: true, share: true, user: { select: USER_SELECT } },
+    select: { share: true, user: { select: USER_SELECT } },
   },
 } satisfies Prisma.ExpenseInclude;
 
@@ -59,6 +61,9 @@ const SMART_SPLIT_SLUG = 'smart-split';
 
 // Le spese di compensazione si creano a gruppi di N senza descrizione: alla
 // creazione non notificano (sarebbe solo rumore), all'eliminazione si'.
+// Proprio perche' non notificano, si creano solo dal batch e solo se sono
+// esattamente il piano che il server ricalcola (smart-split-plan.ts), e non si
+// modificano: altrimenti un membro potrebbe spostare debiti in silenzio.
 // Il batch ne crea al massimo 50 una per una: il timeout di default delle
 // transazioni interattive (5 s) sarebbe stretto con il DB in un'altra regione.
 const BATCH_TRANSACTION_TIMEOUT_MS = 20_000;
@@ -66,6 +71,32 @@ const BATCH_TRANSACTION_TIMEOUT_MS = 20_000;
 type ExpenseWithResponse = Prisma.ExpenseGetPayload<{
   include: typeof EXPENSE_INCLUDE;
 }>;
+
+// Forma unica delle spese restituite dall'API, campo per campo: niente id
+// interni (della spesa, delle quote, di autore, pagatore, gruppo e categoria),
+// e un campo aggiunto allo schema non esce finche' non si aggiunge qui.
+function toResponse(
+  expense: Omit<ExpenseWithResponse, 'group'> & {
+    group: { publicId: string; name: string } | null;
+  },
+) {
+  return {
+    publicId: expense.publicId,
+    description: expense.description,
+    amount: expense.amount,
+    currency: expense.currency,
+    date: expense.date,
+    createdDate: expense.createdDate,
+    createdBy: expense.createdBy,
+    paidBy: expense.paidBy,
+    group: expense.group && { publicId: expense.group.publicId, name: expense.group.name },
+    category: expense.category,
+    expenseContributions: expense.expenseContributions.map((c) => ({
+      share: c.share,
+      user: c.user,
+    })),
+  };
+}
 
 // La spesa come la leggono modifica ed eliminazione (findEditable): uso
 // interno, non esce dall'API.
@@ -88,6 +119,17 @@ const HISTORY_LIMIT = 100;
 // Una quota prima di diventare riga: chi e quanto.
 type ShareRow = { userId: number; share: Prisma.Decimal | number };
 
+// Una nuova spesa validata (buildCreateData), pronta per essere creata.
+type PreparedExpense = {
+  data: Prisma.ExpenseCreateInput;
+  contributorIds: number[];
+  smartSplit: boolean;
+  groupId: number | null;
+  payerId: number;
+  participantIds: number[];
+  rows: ShareRow[];
+};
+
 @Injectable()
 export class ExpenseService {
   constructor(
@@ -99,11 +141,12 @@ export class ExpenseService {
   async findMine(userPublicId: string) {
     const user = await this.findUser(userPublicId);
 
-    return this.prisma.expense.findMany({
+    const expenses = await this.prisma.expense.findMany({
       where: { expenseContributions: { some: { userId: user.id } } },
       orderBy: EXPENSE_ORDER,
       include: EXPENSE_INCLUDE,
     });
+    return expenses.map(toResponse);
   }
 
   // Spese di un gruppo: visibili solo ai suoi membri.
@@ -121,24 +164,20 @@ export class ExpenseService {
       throw new ForbiddenException('Non fai parte di questo gruppo');
     }
 
-    return this.prisma.expense.findMany({
+    const expenses = await this.prisma.expense.findMany({
       where: { groupId: group.id },
       orderBy: EXPENSE_ORDER,
       include: EXPENSE_INCLUDE,
     });
+    return expenses.map(toResponse);
   }
 
   // Una spesa e' visibile a chi ci contribuisce e, se e' di un gruppo, a tutti
   // i membri del gruppo (stessa regola di findByGroup).
   async findOne(userPublicId: string, expensePublicId: string) {
     const user = await this.findUser(userPublicId);
-    const { group, ...rest } = await this.findVisible(user, expensePublicId);
-
-    // Stessa forma di EXPENSE_INCLUDE: il controllo di appartenenza non esce.
-    return {
-      ...rest,
-      group: group && { publicId: group.publicId, name: group.name },
-    };
+    // toResponse lascia fuori anche il controllo di appartenenza al gruppo.
+    return toResponse(await this.findVisible(user, expensePublicId));
   }
 
   // Storico delle modifiche, dalla piu' recente: lo vede chi vede la spesa.
@@ -259,12 +298,15 @@ export class ExpenseService {
 
   async create(creatorPublicId: string, dto: CreateExpenseDto) {
     const creator = await this.findUser(creatorPublicId, 'Creatore non trovato');
-    const { data, contributorIds } = await this.buildCreateData(creator, dto);
+    const { data, contributorIds, smartSplit } = await this.buildCreateData(creator, dto);
+    if (smartSplit) {
+      throw smartSplitError('SMART_SPLIT_BATCH_ONLY');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const expense = await tx.expense.create({ data, include: EXPENSE_INCLUDE });
       await this.notifyCreated(tx, creator.id, expense, contributorIds);
-      return expense;
+      return toResponse(expense);
     });
   }
 
@@ -279,32 +321,112 @@ export class ExpenseService {
     for (const dto of dtos) {
       prepared.push(await this.buildCreateData(creator, dto));
     }
+    const smartSplitGroupId = this.smartSplitGroup(prepared);
 
     return this.prisma.$transaction(
       async (tx) => {
+        if (smartSplitGroupId !== null) {
+          await this.assertSmartSplitPlan(tx, smartSplitGroupId, prepared);
+        }
         const created: ExpenseWithResponse[] = [];
         for (const { data, contributorIds } of prepared) {
           const expense = await tx.expense.create({ data, include: EXPENSE_INCLUDE });
           await this.notifyCreated(tx, creator.id, expense, contributorIds);
           created.push(expense);
         }
-        return created;
+        return created.map(toResponse);
       },
       { timeout: BATCH_TRANSACTION_TIMEOUT_MS },
     );
   }
 
+  // Le spese di compensazione di un batch: o tutte o nessuna, tutte dello
+  // stesso gruppo. Restituisce il gruppo, o null se il batch non ne contiene.
+  private smartSplitGroup(prepared: PreparedExpense[]): number | null {
+    const smart = prepared.filter((p) => p.smartSplit);
+    if (smart.length === 0) {
+      return null;
+    }
+    const groupId = smart[0].groupId;
+    if (
+      smart.length !== prepared.length ||
+      groupId === null ||
+      smart.some((p) => p.groupId !== groupId)
+    ) {
+      throw smartSplitError('SMART_SPLIT_INVALID');
+    }
+    return groupId;
+  }
+
+  // Le spese di compensazione devono essere esattamente il piano che il
+  // server calcola sulle spese del gruppo di adesso, con il gruppo bloccato:
+  // due membri che applicano la divisione nello stesso momento non la
+  // applicano due volte (il secondo trova il piano gia' cambiato).
+  private async assertSmartSplitPlan(
+    tx: Prisma.TransactionClient,
+    groupId: number,
+    prepared: PreparedExpense[],
+  ) {
+    await tx.$queryRaw`SELECT id FROM "Group" WHERE id = ${groupId} FOR UPDATE`;
+    const expenses = await tx.expense.findMany({
+      where: { groupId },
+      select: {
+        paidBy: { select: { publicId: true } },
+        expenseContributions: {
+          select: { share: true, user: { select: { publicId: true } } },
+        },
+      },
+    });
+    const planned = planRebalance(
+      expenses.map((expense) => ({
+        payerId: expense.paidBy.publicId,
+        shares: expense.expenseContributions.map((c) => ({
+          userId: c.user.publicId,
+          cents: toCents(c.share.toNumber()),
+        })),
+      })),
+    );
+
+    // Quote e pagatori arrivano per id interno: servono i publicId, su cui il
+    // piano decide le parita'.
+    const ids = new Set(prepared.flatMap((p) => [p.payerId, ...p.rows.map((r) => r.userId)]));
+    const users = await tx.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, publicId: true },
+    });
+    const publicIdOf = new Map(users.map((u) => [u.id, u.publicId]));
+    const submitted: PlannedExpense[] = prepared.map((p) => ({
+      payerId: publicIdOf.get(p.payerId) ?? '',
+      shares: new Map(
+        p.rows.map((r) => [publicIdOf.get(r.userId) ?? '', toCents(Number(r.share))]),
+      ),
+    }));
+
+    // I partecipanti aggiunti a mano devono essere coinvolti (pagatore o con
+    // una quota): un estraneo con quota 0 vedrebbe la spesa senza motivo.
+    const uninvolved = prepared.some((p) =>
+      p.participantIds.some(
+        (id) =>
+          id !== p.payerId &&
+          !p.rows.some((r) => r.userId === id && toCents(Number(r.share)) > 0),
+      ),
+    );
+    if (uninvolved || !samePlan(planned, submitted)) {
+      throw smartSplitError('SMART_SPLIT_STALE');
+    }
+  }
+
   // Validazioni di una nuova spesa e dati per Prisma (condivise da `create` e
-  // `createMany`), piu' gli id dei contributori per le notifiche: la risposta
-  // dell'API non li contiene.
+  // `createMany`), piu' quello che serve dopo e che la risposta dell'API non
+  // contiene: gli id dei contributori (notifiche) e, per le spese di
+  // compensazione, gruppo, pagatore, partecipanti e quote.
   private async buildCreateData(
     creator: { id: number; publicId: string },
     dto: CreateExpenseDto,
-  ): Promise<{ data: Prisma.ExpenseCreateInput; contributorIds: number[] }> {
+  ): Promise<PreparedExpense> {
     const participantIds = await this.resolveParticipants(
       dto.participantPublicIds ?? [],
     );
-    await this.assertAddable(creator.id, newcomers(creator.id, participantIds, []));
 
     // Se la spesa è legata a un gruppo, i suoi membri diventano contributori:
     // tutti, o solo quelli scelti.
@@ -326,12 +448,23 @@ export class ExpenseService {
     // La categoria e' facoltativa: deve essere una preconfigurata o una del
     // creatore (la validazione sta in CategoryService).
     let categoryId: number | null = null;
+    let smartSplit = false;
     if (dto.categoryPublicId) {
       const category = await this.categoryService.assertUsable(
         creator.id,
         dto.categoryPublicId,
       );
       categoryId = category.id;
+      smartSplit = category.slug === SMART_SPLIT_SLUG;
+    }
+    // Chi ha bloccato il creatore non entra, nemmeno come membro del gruppo
+    // (2026-12-17). Le spese di compensazione no: il server le accetta solo se
+    // coincidono col piano, che lascia a tutti lo stesso netto.
+    if (!smartSplit) {
+      await this.assertAddable(
+        creator.id,
+        newcomers(creator.id, [...participantIds, ...groupMemberIds], []),
+      );
     }
 
     const contributorIds = this.contributorIds(
@@ -359,7 +492,7 @@ export class ExpenseService {
       ...(categoryId ? { category: { connect: { id: categoryId } } } : {}),
       expenseContributions: { create: this.contributionInputs(rows) },
     };
-    return { data, contributorIds };
+    return { data, contributorIds, smartSplit, groupId, payerId, participantIds, rows };
   }
 
   private async notifyCreated(
@@ -389,8 +522,14 @@ export class ExpenseService {
   ) {
     const user = await this.findUser(userPublicId);
     const expense = await this.findEditable(user.id, expensePublicId);
-
+    if (expense.category?.slug === SMART_SPLIT_SLUG) {
+      throw smartSplitError('SMART_SPLIT_NOT_EDITABLE');
+    }
     const currentContributorIds = expense.expenseContributions.map((c) => c.userId);
+    await this.assertNotLocked(user.id, currentContributorIds);
+    // Un body vuoto arriva come undefined: e' un PATCH che non cambia niente.
+    dto = dto ?? {};
+
     const currentGroupMemberIds =
       expense.group?.usersOnGroup.map((link) => link.userId) ?? [];
 
@@ -434,15 +573,11 @@ export class ExpenseService {
             (id) =>
               id !== expense.createdById && !currentGroupMemberIds.includes(id),
           );
-    // Solo chi entra adesso: una spesa in comune da prima di un blocco si
-    // modifica ancora. I membri del gruppo non si controllano (il gruppo e' in
-    // comune apposta), tranne quando chi modifica ne e' uscito.
-    const toCheck = availableMemberIds.includes(user.id)
-      ? participantIds
-      : [...participantIds, ...groupMemberIds];
+    // Chi c'era gia' l'ha controllato assertNotLocked: qui solo chi entra
+    // adesso, membri del gruppo compresi.
     await this.assertAddable(
       user.id,
-      newcomers(user.id, toCheck, currentContributorIds),
+      newcomers(user.id, [...participantIds, ...groupMemberIds], currentContributorIds),
     );
 
     const contributorIds = this.contributorIds(
@@ -469,6 +604,9 @@ export class ExpenseService {
         user.id,
         dto.categoryPublicId,
       );
+      if (category.slug === SMART_SPLIT_SLUG) {
+        throw smartSplitError('SMART_SPLIT_BATCH_ONLY');
+      }
       categoryId = category.id;
     }
 
@@ -549,7 +687,7 @@ export class ExpenseService {
         });
         await this.notifyUpdated(tx, user.id, before, contributorIds, changes);
       }
-      return updated;
+      return toResponse(updated);
     });
   }
 
@@ -601,12 +739,13 @@ export class ExpenseService {
   async remove(userPublicId: string, expensePublicId: string) {
     const user = await this.findUser(userPublicId);
     const expense = await this.findEditable(user.id, expensePublicId);
+    const contributorIds = expense.expenseContributions.map((c) => c.userId);
+    await this.assertNotLocked(user.id, contributorIds);
 
     // EXPENSE_DELETED non punta alla spesa (porta l'istantanea), quindi
     // resta; il cascade cancella invece le notifiche vecchie su questa spesa.
     // Anche le spese della divisione intelligente notificano: eliminarne una
     // sposta i netti dei membri.
-    const contributorIds = expense.expenseContributions.map((c) => c.userId);
     await this.prisma.$transaction(async (tx) => {
       await this.notificationService.notify(tx, contributorIds, {
         type: 'EXPENSE_DELETED',
@@ -668,15 +807,30 @@ export class ExpenseService {
     return expense;
   }
 
-  // Chi ha bloccato chi agisce non si puo' mettere in una spesa: stesso
-  // errore di un utente che non esiste, cosi' chi e' bloccato non lo sa. Un
-  // account cancellato resta nelle spese in cui era gia', ma non entra in altre.
+  // Chi ha bloccato chi agisce non si puo' mettere in una spesa, e un account
+  // cancellato resta nelle spese in cui era gia' ma non entra in altre. Stesso
+  // errore di un utente che non esiste: per un partecipante singolo chi e'
+  // bloccato non lo distingue. Per un membro del gruppo lo puo' intuire.
   private async assertAddable(actorId: number, participantIds: number[]) {
     const deleted = await this.prisma.user.count({
       where: { id: { in: participantIds }, deletedAt: { not: null } },
     });
     if (deleted > 0 || (await blockersOf(this.prisma, actorId, participantIds)).size > 0) {
-      throw new BadRequestException('Uno o più partecipanti non esistono');
+      throw participantUnavailable();
+    }
+  }
+
+  // Blocco (2026-12-17, scelta dell'utente): chi e' stato bloccato da uno dei
+  // partecipanti non puo' piu' modificare ne' eliminare la spesa. Prima poteva,
+  // e chi l'aveva bloccato non riceveva le notifiche di quello che cambiava.
+  // Gli altri partecipanti la modificano come prima.
+  private async assertNotLocked(actorId: number, contributorIds: number[]) {
+    if ((await blockersOf(this.prisma, actorId, contributorIds)).size > 0) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'EXPENSE_LOCKED',
+        message: 'EXPENSE_LOCKED',
+      });
     }
   }
 
@@ -685,7 +839,7 @@ export class ExpenseService {
       where: { publicId: { in: publicIds } },
     });
     if (participants.length !== new Set(publicIds).size) {
-      throw new BadRequestException('Uno o più partecipanti non esistono');
+      throw participantUnavailable();
     }
     return participants.map((p) => p.id);
   }
@@ -823,6 +977,26 @@ export class ExpenseService {
 // 'YYYY-MM-DD' -> Date a mezzanotte UTC, che Prisma salva nella colonna DATE
 // come quello stesso giorno. Nelle risposte torna come
 // 'YYYY-MM-DDT00:00:00.000Z': il giorno sono i primi 10 caratteri.
+// Errori delle spese di compensazione, con un `code` che il frontend traduce:
+// - SMART_SPLIT_BATCH_ONLY: si creano solo con POST /api/expense/batch;
+// - SMART_SPLIT_INVALID: un batch che le mescola con altre spese, o senza gruppo;
+// - SMART_SPLIT_STALE: non sono il piano di adesso (spese del gruppo cambiate
+//   nel frattempo, o quote inventate);
+// - SMART_SPLIT_NOT_EDITABLE: non si modificano, si eliminano.
+function smartSplitError(code: string) {
+  return new BadRequestException({ statusCode: 400, code, message: code });
+}
+
+// Utente che non esiste, account cancellato o chi ti ha bloccato: stesso
+// errore, con un codice che il frontend traduce.
+function participantUnavailable() {
+  return new BadRequestException({
+    statusCode: 400,
+    code: 'PARTICIPANT_UNAVAILABLE',
+    message: 'Uno o più partecipanti non esistono',
+  });
+}
+
 function toDay(value: string) {
   return new Date(`${value}T00:00:00.000Z`);
 }

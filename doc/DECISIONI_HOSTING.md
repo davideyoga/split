@@ -80,7 +80,7 @@ Web Service, runtime Node, regione Frankfurt, istanza Free, branch `test`, Root 
   | `AUTH_TRUSTED_PROXIES` | `10.0.0.0/8` più i range di Cloudflare, valore completo sotto |
   | `PUSH_TRANSPORT` | `live` per le notifiche push (2026-11-12, [NotifichePush.md](NotifichePush.md)), con `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (generate una volta con `npx web-push generate-vapid-keys`, diverse da quelle di sviluppo) e `VAPID_SUBJECT` (`mailto:` con un indirizzo vero). Senza: push spente |
 
-  `PORT` lo imposta Render. `NODE_ENV` non va impostato.
+  `PORT` lo imposta Render. `NODE_ENV` non va impostato. Nemmeno `AUTH_RATE_LIMIT` e `API_RATE_LIMIT`: con `off` spengono i limiti di tentativi e di richieste, e servono solo agli e2e.
 - **Verifica:** `https://<servizio>.onrender.com/api` risponde `{"message":"Hello API"}`.
 - **Migrazioni su DB vuoto:** verificate il 2026-09-27. Le 7 migrazioni si applicano su un DB vuoto e il risultato coincide con `schema.prisma` (`migrate diff --exit-code` = 0).
 - **IP del client dietro il proxy (2026-11-08):** senza `AUTH_TRUSTED_PROXIES`, `req.socket.remoteAddress` è l'IP del proxy e il rate limit sull'invio dei codici (3 al minuto per IP) è condiviso da tutti i tester. Dal 2026-11-14 la stessa variabile serve anche ai limiti delle rotte pubbliche dell'API (15 richieste al minuto per IP, vedi CLAUDE.md, "API limits"): senza, tutti i visitatori condividono quel contatore. Valore da impostare su Render:
@@ -94,6 +94,8 @@ Web Service, runtime Node, regione Frankfurt, istanza Free, branch `test`, Root 
   - **Scelto X-Forwarded-For invece di `CF-Connecting-IP` / `True-Client-IP`:** nessuna fonte conferma che Render o Cloudflare sovrascrivano quegli header, e l'app non può controllare che la richiesta sia passata davvero da Cloudflare.
   - **Limite accettato:** una richiesta partita da un Cloudflare Worker dell'attaccante ha un IP di Cloudflare, quindi viene saltata come hop fidato e può aggirare il contatore. Serve un minimo di impegno e il danno è limitato a qualche codice in più.
   - **Verifica dopo il deploy:** quattro `POST /api/auth/email-otp/send-verification-otp` in un minuto dallo stesso PC, con un'email inesistente, devono dare `429` alla quarta. La quarta deve restare `429` anche aggiungendo `-H 'X-Forwarded-For: 1.2.3.4'`. Nello stesso minuto, da un telefono in rete mobile (IP diverso), la richiesta deve invece passare.
+  - **Dal 2026-12-17 il limite per IP non e' piu' l'unico freno del login:** ci sono anche i limiti per email nel DB (5 codici l'ora, 20 errori in 24 ore, `auth/login-limit.ts`), che valgono da qualunque IP, Worker compresi. Dopo il deploy, oltre alla verifica sopra: `curl -sI https://split-eued.onrender.com/api` deve mostrare `x-content-type-options: nosniff` e `content-security-policy`, e nessun `x-powered-by`; `curl -s -o /dev/null -w '%{http_code}' https://split-eued.onrender.com/api/auth/list-sessions` deve dare `404`. La sesta richiesta di codice in un'ora per la stessa email inesistente deve dare `429` con `TOO_MANY_CODES` (attenzione: blocca quell'email per un'ora).
+  - **Dal 2026-12-19 (dispositivi conosciuti):** `curl -s -o /dev/null -w '%{http_code}' -X POST https://split-eued.onrender.com/api/user/me/device` deve dare `401`. Poi, dal sito vero: login, logout dal Profilo e di nuovo login. Il secondo login manda l'header `X-Split-Device`: se la CORS lo rifiutasse, il login dal browser fallirebbe.
 
 Backend pubblicato il 2026-09-27: `https://split-eued.onrender.com/api`. La radice `/` risponde 404 perché tutte le rotte stanno sotto `/api`.
 

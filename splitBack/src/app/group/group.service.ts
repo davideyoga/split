@@ -114,9 +114,19 @@ export class GroupService {
       // vedrebbero ciascuno l'altro ancora dentro, e il gruppo resterebbe
       // vuoto. Cosi' il secondo aspetta il primo e vede il gruppo svuotato.
       await tx.$queryRaw`SELECT id FROM "Group" WHERE id = ${group.id} FOR UPDATE`;
-      await tx.userOnGroup.deleteMany({
+      const removed = await tx.userOnGroup.deleteMany({
         where: { groupId: group.id, userId: target.id },
       });
+      // Tolto da un altro membro: non rientra col link d'invito (che resta
+      // valido per gli altri), solo se qualcuno lo invita di nuovo e lui
+      // accetta. Chi esce da solo puo' rientrare col link.
+      if (removed.count > 0 && target.publicId !== userPublicId) {
+        await tx.groupBan.upsert({
+          where: { groupId_userId: { groupId: group.id, userId: target.id } },
+          create: { groupId: group.id, userId: target.id },
+          update: {},
+        });
+      }
       await this.notificationService.forgetGroup(tx, target.id, group.id);
       // Uscito l'ultimo membro, il gruppo sparisce (con link e richieste) e
       // le sue spese restano senza gruppo.

@@ -582,9 +582,9 @@ export class ExpenseFormModal implements OnInit {
         await this.presentSuccessToast('expense-form.updated');
         this.modalCtrl.dismiss(updated, 'updated');
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.saving = false;
-        this.errorMessage = 'expense-form.update-error';
+        this.errorMessage = saveErrorKey(err, 'expense-form.update-error');
       },
     });
   }
@@ -605,9 +605,9 @@ export class ExpenseFormModal implements OnInit {
         await this.presentSuccessToast('expense-form.created');
         this.modalCtrl.dismiss(null, 'created');
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.saving = false;
-        this.errorMessage = 'expense-form.create-error';
+        this.errorMessage = saveErrorKey(err, 'expense-form.create-error');
       },
     });
   }
@@ -620,5 +620,19 @@ export class ExpenseFormModal implements OnInit {
       color: 'success',
     });
     await toast.present();
+  }
+}
+
+// Gli errori che riprovare non risolve. PARTICIPANT_UNAVAILABLE: una persona
+// che non si puo' mettere nella spesa (account cancellato, o qualcuno che ha
+// bloccato chi salva); EXPENSE_LOCKED: chi salva non puo' piu' modificarla.
+function saveErrorKey(err: HttpErrorResponse, fallback: string): string {
+  switch (err.error?.code) {
+    case 'PARTICIPANT_UNAVAILABLE':
+      return 'expense-form.participant-unavailable';
+    case 'EXPENSE_LOCKED':
+      return 'expense-form.locked';
+    default:
+      return fallback;
   }
 }

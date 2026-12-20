@@ -19,9 +19,7 @@ export const MAX_AMOUNT = 1_000_000_000;
 export const MAX_TEXT_LENGTH = 300;
 export const MAX_GROUP_NAME_LENGTH = 60;
 export const MAX_CATEGORY_NAME_LENGTH = 40;
-// Nome di una ionicon ("pricetag-outline") e colore CSS ("#0F5E56").
-export const MAX_CATEGORY_ICON_LENGTH = 40;
-export const MAX_CATEGORY_COLOR_LENGTH = 20;
+// Icona e colore di una categoria hanno un formato chiuso (category-icons.ts).
 
 // I publicId sono UUID di 36 caratteri.
 export const MAX_PUBLIC_ID_LENGTH = 64;

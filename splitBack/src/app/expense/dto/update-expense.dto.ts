@@ -19,40 +19,44 @@ import {
   MAX_SHARES,
   MAX_TEXT_LENGTH,
 } from '../../limits';
+import { IsCleanText, IsOptionalNotNull } from '../../validation';
 import { ExpenseShareDto } from './expense-share.dto';
 
 // PATCH parziale: un campo omesso resta com'e'. `groupPublicId` e
-// `categoryPublicId` accettano anche `null`, che toglie il gruppo/la categoria.
+// `categoryPublicId` accettano anche `null`, che toglie il gruppo/la categoria,
+// e `shares: null` torna alla divisione equa; negli altri campi `null` e' un
+// errore (400).
 // Nessun default su `participantPublicIds`: omesso significa "stessi
 // partecipanti di prima", non "nessun partecipante".
 export class UpdateExpenseDto {
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(MAX_TEXT_LENGTH)
+  @IsCleanText()
   description?: string;
 
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   @Max(MAX_AMOUNT)
   amount?: number;
 
   // Giorno della spesa ('YYYY-MM-DD'). `createdDate` non si modifica mai.
-  @IsOptional()
+  @IsOptionalNotNull()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsISO8601({ strict: true })
   date?: string;
 
   // Partecipanti singoli, oltre al creatore della spesa e ai membri del gruppo
   // che la dividono.
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(MAX_PARTICIPANTS)
   @IsString({ each: true })
   @MaxLength(MAX_PUBLIC_ID_LENGTH, { each: true })
   participantPublicIds?: string[];
 
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsString()
   @MaxLength(MAX_PUBLIC_ID_LENGTH)
   paidByPublicId?: string;
@@ -65,7 +69,7 @@ export class UpdateExpenseDto {
   // Quali membri del gruppo dividono la spesa. Omesso = quelli che c'erano gia'
   // (chi e' entrato nel gruppo dopo non si aggiunge da solo), oppure tutti se
   // con questa modifica la spesa cambia gruppo.
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsArray()
   @ArrayMaxSize(MAX_SHARES)
   @IsString({ each: true })

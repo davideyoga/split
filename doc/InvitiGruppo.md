@@ -86,16 +86,17 @@ Migrazione `20261107130000_add_group_invite`. Test: Jest su `invite-token.ts` (b
 
 Migrazione `20261107140000_add_user_block`. Test: Jest su `user/blocks.ts`, Playwright in `block.spec.ts` (regole via API, blocco dal dettaglio spesa e sblocco dal Profilo, uscita dal gruppo). Come da piano; in piu':
 
-- una spesa gia' in comune si modifica ancora: si controlla solo chi *entra* nella spesa;
+- una spesa gia' in comune si modificava ancora: si controllava solo chi *entrava* nella spesa. **Cambiato il 2026-12-17** (vedi sotto);
 - il menu "Blocca" spiega le conseguenze prima di confermare.
 
 
 **Blocca** (tabella `UserBlock`, unica per coppia `bloccante → bloccato`). Se io blocco Marco:
 - Marco non mi trova più con la ricerca e non mi vede fra i contatti;
-- Marco non può aggiungermi a nuove spese, né aggiungermi modificando una spesa;
+- Marco non può aggiungermi a nuove spese, né aggiungermi modificando una spesa, nemmeno come membro di un gruppo in comune (dal 2026-12-17);
 - non ricevo più notifiche delle sue azioni;
-- non cambia niente nelle spese già esistenti e nei gruppi in comune: i saldi sono debiti veri. Da un gruppo con lui esco io;
-- Marco non viene avvisato. Se prova ad aggiungermi riceve lo stesso errore di un utente inesistente.
+- le spese già esistenti e i gruppi in comune restano: i saldi sono debiti veri. Da un gruppo con lui esco io;
+- **dal 2026-12-17 (scelta dell'utente) Marco non può più modificare né eliminare le spese in cui ci sono io, né i rimborsi fra noi** (`403 EXPENSE_LOCKED` / `SETTLEMENT_LOCKED`). Prima poteva, e siccome le sue notifiche non mi arrivano mi cambiava i saldi senza che lo sapessi. Io e gli altri partecipanti le modifichiamo come prima. Scartata l'alternativa di farmi arrivare comunque le notifiche che toccano i soldi;
+- Marco non viene avvisato. Se prova ad aggiungermi come partecipante singolo riceve lo stesso errore di un utente inesistente; da un errore su una spesa in comune, o su un membro del gruppo, lo può intuire.
 
 API: `GET /api/user/blocks`, `POST /api/user/blocks` `{ publicId }`, `DELETE /api/user/blocks/:publicId`. UI: "Blocca" sulla riga di un partecipante nel dettaglio spesa, e l'elenco dei bloccati, con "Sblocca", nel Profilo.
 
@@ -137,7 +138,7 @@ Dal lavoro su `dev` sono rimasti: il rimando a `/welcome` della pagina `/join` (
   - da invitato: `GET /api/group-request` (le proprie, la più recente prima), `GET /api/group-request/:groupPublicId` → `{ request | null, alreadyMember }` (sempre `200`, anche per un gruppo che non esiste: chi non è invitato non scopre niente), `POST …/accept` → `{ groupPublicId, joined }` (`404 GROUP_REQUEST_NOT_FOUND` senza richiesta), `POST …/decline` (`204`, idempotente).
   - L'invitato vede del gruppo solo nome e numero di membri, come nell'anteprima del link.
 - Notifica **`GROUP_REQUEST`** all'invitato, anche come push (aggiunta a `PUSH_TYPES`); tocco → `/tabs/groups/requests/:groupPublicId`. La rotta porta il gruppo, non la richiesta: la stessa notifica, toccata dopo, dice "non c'è più" o "sei già nel gruppo".
-- Pulizia: entrare col link cancella la richiesta aperta per quel gruppo; **bloccare** cancella le richieste fra i due, in tutte e due le direzioni; la **cancellazione dell'account** cancella quelle ricevute e mandate.
+- Pulizia: accettare cancella anche l'eventuale esclusione (`GroupBan`, vedi "Sicurezza" del link); entrare col link cancella la richiesta aperta per quel gruppo; **bloccare** cancella le richieste fra i due, in tutte e due le direzioni; la **cancellazione dell'account** cancella quelle ricevute e mandate.
 - Test: Playwright `group-request.spec.ts` (regole via API, push, "Aggiungi membri" con annullo, notifica → Accetta, segmento Richieste → Rifiuta), Jest su `push-text`.
 
 ## Il link
@@ -171,7 +172,7 @@ Più `UserOnGroup.inviteId Int?`: un audit minimo di chi è entrato con quale li
 | `POST /api/invite/preview` `{ token }` | **pubblica** | Nome del gruppo, nickname di chi invita, numero di membri, scadenza. Niente nomi dei membri né spese |
 | `POST /api/invite/join` `{ token }` | sessione | Rende membro chi chiama (idempotente), avvisa i membri e restituisce il `publicId` del gruppo |
 
-- Errori con un `code` che il frontend traduce: `INVITE_NOT_FOUND` (404), `INVITE_EXPIRED` e `INVITE_REVOKED` (410).
+- Errori con un `code` che il frontend traduce: `INVITE_NOT_FOUND` (404), `INVITE_EXPIRED` e `INVITE_REVOKED` (410), `INVITE_REMOVED` (403, dal 2026-12-17: vedi "Sicurezza").
 - Il **gruppo si ricava sempre dal token**, mai da un parametro del client. È anche il confine che userà l'accesso ospite.
 
 ### Dove sta il token
@@ -207,7 +208,8 @@ Nelle impostazioni del gruppo, la condivisione usa la Web Share API (o il plugin
 ### Sicurezza
 
 - **Il link è una credenziale:** chiunque lo abbia entra nel gruppo e ne vede tutte le spese. Lo proteggono la scadenza, la revoca, la notifica a tutti i membri quando qualcuno entra, la rimozione di un membro (che esiste già) e l'audit `UserOnGroup.inviteId`.
-- **Forza bruta:** con 256 bit è impraticabile anche senza un rate limit Nest (oggi non c'è).
+- **Chi viene tolto non rientra col link (2026-12-17):** prima chi era stato rimosso da un altro membro rientrava subito con lo stesso link, ancora valido. Ora la rimozione scrive una riga `GroupBan` (tabella a parte, migrazione `20261217120000_security_fixes`), e anteprima e ingresso col link gli rispondono `403 INVITE_REMOVED` (la pagina `/join` lo spiega: `join.error-removed`). Il link resta valido per tutti gli altri, quindi nessuno deve crearne uno nuovo. Rientra solo se un membro lo invita dalla ricerca (fase E) e lui accetta: accettare cancella la riga. Chi esce da solo non ha nessuna riga e rientra col link. La cancellazione dell'account cancella le sue righe.
+- **Forza bruta:** con 256 bit è impraticabile; in più l'anteprima, pubblica, ha il limite per IP delle rotte senza sessione (15 al minuto, CLAUDE.md "API limits").
 - **Permessi:** per ora qualsiasi membro crea e revoca link, come per il resto del gruppo. Quando arriva l'owner (TODO in `group.service.ts`), lo si valuterà anche per i link.
 
 ## Registrazione aperta

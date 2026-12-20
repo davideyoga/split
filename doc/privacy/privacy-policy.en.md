@@ -23,8 +23,8 @@ For any question or request about privacy, write to [PRIVACY CONTACT EMAIL].
 | Category | Data |
 |---|---|
 | **Account** | Email, nickname, a random internal identifier, account creation date, email confirmation |
-| **Sign-in with an emailed code** | The sign-in code, stored only as a non-reversible hash |
-| **Sign-in with Google or Apple** (where the button is available, and only if you choose to use it) | Your account identifier at the provider, email, name, profile picture if there is one, and the sign-in token signed by the provider. The name is used only to suggest a nickname, which you can change. The picture is stored but is not used or shown in the app |
+| **Sign-in with an emailed code** | The sign-in code, stored only as a non-reversible hash. For the attempt limits, when codes were requested and wrong codes entered for an address, recorded with an encrypted fingerprint of the email rather than the email itself |
+| **Sign-in with Google or Apple** (where the button is available, and only if you choose to use it) | Your account identifier at the provider, email and name, read from the sign-in token signed by the provider. The name is used only to suggest a nickname, which you can change. We store neither the token nor the profile picture |
 | **Sessions** | Session token, IP address, browser and device type (user agent), creation and expiry dates |
 | **Expenses** | Amount, currency, date, description, category, who paid, each participant's share, group if any, who created the expense and when. For each change: who made it, when, and the values before and after. For the description we record only that it changed, not the previous text |
 | **Groups** | Group name, members, joining date, the invite link used to join (we store only a hash of the link, not the link itself) |
@@ -103,6 +103,7 @@ These transfers rely on the EU-US Data Privacy Framework, where the provider is 
 |---|---|
 | Account, expenses, groups, repayments, categories, notifications, blocked people | As long as the account exists, unless you or another participant delete them earlier |
 | Sign-in code | Valid for 10 minutes, then removed at the next automatic cleanup |
+| Sign-in attempts (codes requested and wrong codes) | 24 hours |
 | Session | Expires 30 days after last use and is removed when you sign out. An expired session on a device no longer in use may stay stored, with its IP address and user agent, until the account is deleted |
 | Link with Google or Apple | As long as the account exists |
 | A device's push notification subscription | Until you turn notifications off or sign out on that device, or until the browser's service tells us it is no longer valid |
@@ -110,7 +111,7 @@ These transfers rely on the EU-US Data Privacy Framework, where the provider is 
 | Email sending logs | For the period set by Brevo |
 | Database backups | The copies we make are deleted within 30 days and do not contain sessions or sign-in codes. The database provider also keeps a short technical history |
 
-**If you delete your account from your Profile**, we delete or anonymise your data immediately (within 30 days if you ask by email): email, nickname, sessions, links with Google or Apple, expenses that are yours alone, custom categories, notifications, push notification subscriptions, blocked people and the repayment notes you wrote. You also leave all your groups, and the invite links you created stop working. For a limited time, the data may remain only in the backups and technical logs listed in the table above.
+**If you delete your account from your Profile**, we delete or anonymise your data immediately (within 30 days if you ask by email): email, nickname, sessions, links with Google or Apple, expenses that are yours alone, custom categories, notifications, push notification subscriptions, blocked people, recent sign-in attempts and the repayment notes you wrote. You also leave all your groups, and the invite links you created stop working. For a limited time, the data may remain only in the backups and technical logs listed in the table above.
 
 Expenses and repayments shared with others are needed to calculate their balances, so they remain: your name is replaced with an anonymous label ("Deleted user"), even if you still have open balances. Shared expenses lose the custom categories you created. Text you wrote in a shared expense stays visible to the other participants, but you can edit it before deleting your account.
 
@@ -124,6 +125,7 @@ Split does not use profiling cookies or cookies of its own to run the app. It st
 | `split.lang` (localStorage) | The language you chose | Until you clear your browser data |
 | `split.monthStartDay` (localStorage) | The day your spending month starts | Until you clear your browser data |
 | `split.inviteToken` (sessionStorage) | The invite link being used | Until the tab is closed |
+| `split.deviceTokens` (localStorage) | For each email you have signed in with on this device, a code telling the server so: someone trying to lock your sign-in from outside doesn't lock you out | Until you clear your browser data or delete your account; the server accepts it for one year, and the app renews it while you use it |
 | `split.pushOwner` (localStorage) | The ID of the account that turned on push notifications in this browser | Until notifications are turned off or you sign out |
 
 If you turn on push notifications, your browser also keeps the subscription to its delivery service; it is removed when you turn them off or sign out.

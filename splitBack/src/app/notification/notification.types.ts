@@ -25,7 +25,21 @@ export type NotificationType =
   // Un membro ti ha invitato in un gruppo: entri solo se accetti (GroupRequest).
   | 'GROUP_REQUEST'
   // L'altra persona ha registrato un rimborso fra voi due.
-  | 'SETTLEMENT_ADDED';
+  | 'SETTLEMENT_ADDED'
+  // L'altra persona ha eliminato un rimborso fra voi due (2026-12-17): prima
+  // spariva in silenzio, e il saldo cambiava senza che nessuno lo dicesse.
+  // Istantanea in `params`. Solo campanella, niente push.
+  | 'SETTLEMENT_DELETED';
+
+/**
+ * `params` di SETTLEMENT_DELETED: il rimborso com'era. `toRecipient` = l'aveva
+ * ricevuto chi legge la notifica (altrimenti l'aveva dato lui).
+ */
+export type SettlementSnapshot = {
+  amount: string;
+  currency: string;
+  toRecipient: boolean;
+};
 
 /** `params` di EXPENSE_REMOVED / EXPENSE_DELETED: la spesa com'era. */
 // `type` e non `interface`: solo cosi' TypeScript lo accetta come JSON di Prisma.

@@ -8,7 +8,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -32,7 +31,7 @@ export class CategoryController {
   @UseGuards(SessionAuthGuard)
   create(
     @Req() request: Request,
-    @Body(new ValidationPipe()) dto: CreateCategoryDto,
+    @Body() dto: CreateCategoryDto,
   ) {
     const user = request['user'] as AuthUser;
     return this.categoryService.create(user.publicId, dto);
@@ -43,7 +42,7 @@ export class CategoryController {
   update(
     @Req() request: Request,
     @Param('publicId') publicId: string,
-    @Body(new ValidationPipe()) dto: UpdateCategoryDto,
+    @Body() dto: UpdateCategoryDto,
   ) {
     const user = request['user'] as AuthUser;
     return this.categoryService.update(user.publicId, publicId, dto);

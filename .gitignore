@@ -67,3 +67,5 @@ splitBack/prisma/noteUploadUser
 .claude/worktrees
 .nx/polygraph
 .nx/self-healing
+# Note di sicurezza: restano su questo PC (vedi l'intestazione del file)
+doc/Sicurezza.md

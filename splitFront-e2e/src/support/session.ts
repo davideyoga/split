@@ -60,6 +60,10 @@ export const USERS = {
   brontolo: 'brontolo@disney.test',
   cucciolo: 'cucciolo@disney.test',
   mammolo: 'mammolo@disney.test',
+  atomino: 'atomino@disney.test',
+  ludwig: 'ludwig@disney.test',
+  pinocchio: 'pinocchio@disney.test',
+  bambi: 'bambi@disney.test',
 } as const;
 
 export interface Session {

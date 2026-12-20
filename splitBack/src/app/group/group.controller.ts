@@ -8,7 +8,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -25,7 +24,7 @@ export class GroupController {
   @UseGuards(SessionAuthGuard)
   create(
     @Req() request: Request,
-    @Body(new ValidationPipe()) dto: CreateGroupDto,
+    @Body() dto: CreateGroupDto,
   ) {
     const user = request['user'] as AuthUser;
     return this.groupService.create(user.publicId, dto);
@@ -50,7 +49,7 @@ export class GroupController {
   rename(
     @Req() request: Request,
     @Param('publicId') publicId: string,
-    @Body(new ValidationPipe()) dto: UpdateGroupDto,
+    @Body() dto: UpdateGroupDto,
   ) {
     const user = request['user'] as AuthUser;
     return this.groupService.rename(user.publicId, publicId, dto);

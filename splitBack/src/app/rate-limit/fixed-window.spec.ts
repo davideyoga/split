@@ -33,6 +33,21 @@ describe('FixedWindowLimiter', () => {
     expect(limiter.hit('pippo', other, T0)).toBeGreaterThan(0);
   });
 
+  it('peek dice se si e\' al limite senza contare', () => {
+    const limiter = new FixedWindowLimiter();
+    expect(limiter.peek('pippo', RULE, T0)).toBe(0);
+    for (let i = 0; i < 2; i++) {
+      limiter.hit('pippo', RULE, T0);
+    }
+    // Le occhiate non consumano richieste.
+    for (let i = 0; i < 10; i++) {
+      expect(limiter.peek('pippo', RULE, T0)).toBe(0);
+    }
+    limiter.hit('pippo', RULE, T0);
+    expect(limiter.peek('pippo', RULE, T0 + 30_000)).toBe(30);
+    expect(limiter.peek('pippo', RULE, T0 + 60_000)).toBe(0);
+  });
+
   it('dimentica le finestre scadute', () => {
     const limiter = new FixedWindowLimiter();
     limiter.hit('pippo', RULE, T0);

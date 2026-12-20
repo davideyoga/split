@@ -97,7 +97,7 @@ export class RateLimitInterceptor implements NestInterceptor {
 
 // Piu' header X-Forwarded-For nella stessa richiesta: Node li unisce gia' con
 // una virgola, ma il tipo ammette l'array.
-function forwardedFor(request: Request): string | undefined {
+export function forwardedFor(request: Request): string | undefined {
   const value = request.headers['x-forwarded-for'];
   return Array.isArray(value) ? value.join(',') : value;
 }

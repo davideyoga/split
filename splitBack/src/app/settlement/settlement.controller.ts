@@ -8,7 +8,6 @@ import {
   Post,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/auth-user';
@@ -33,7 +32,7 @@ export class SettlementController {
   @UseGuards(SessionAuthGuard)
   create(
     @Req() request: AuthRequest,
-    @Body(new ValidationPipe()) dto: CreateSettlementDto,
+    @Body() dto: CreateSettlementDto,
   ) {
     return this.settlementService.create(request.user.publicId, dto);
   }

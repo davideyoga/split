@@ -116,7 +116,33 @@ export class SettlementService {
       );
     }
 
-    await this.prisma.settlement.delete({ where: { id: settlement.id } });
+    // Se l'altro ti ha bloccato il rimborso resta com'e' (2026-12-17, scelta
+    // dell'utente): la notifica non gli arriverebbe, e il saldo gli
+    // cambierebbe senza che lo sappia. Lo puo' ancora eliminare lui.
+    const otherId = settlement.fromId === user.id ? settlement.toId : settlement.fromId;
+    if ((await blockersOf(this.prisma, user.id, [otherId])).size > 0) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'SETTLEMENT_LOCKED',
+        message: 'SETTLEMENT_LOCKED',
+      });
+    }
+
+    // L'altro lo deve sapere: il saldo fra i due cambia. La sua notifica di
+    // SETTLEMENT_ADDED se ne va col rimborso (cascade), questa porta
+    // l'istantanea.
+    await this.prisma.$transaction(async (tx) => {
+      await this.notificationService.notify(tx, [otherId], {
+        type: 'SETTLEMENT_DELETED',
+        actorId: user.id,
+        params: {
+          amount: settlement.amount.toString(),
+          currency: settlement.currency,
+          toRecipient: settlement.toId === otherId,
+        },
+      });
+      await tx.settlement.delete({ where: { id: settlement.id } });
+    });
   }
 
   private async findUser(publicId: string) {

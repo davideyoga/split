@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { blockersOf, withoutBlockers } from '../user/blocks';
-import { ExpenseSnapshot, NotificationType } from './notification.types';
+import { ExpenseSnapshot, NotificationType, SettlementSnapshot } from './notification.types';
 import { PushDispatcher } from './push/push-dispatcher';
 
 // Come per spese e rimborsi, degli utenti si espongono solo publicId e nickName.
@@ -49,7 +49,7 @@ export interface NewNotification {
   expenseId?: number;
   groupId?: number;
   settlementId?: number;
-  params?: ExpenseSnapshot;
+  params?: ExpenseSnapshot | SettlementSnapshot;
 }
 
 @Injectable()

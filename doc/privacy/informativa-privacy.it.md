@@ -23,8 +23,8 @@ Per qualsiasi domanda o richiesta sulla privacy puoi scrivere a [EMAIL DI CONTAT
 | Categoria | Dati |
 |---|---|
 | **Account** | Email, nickname, un identificativo interno casuale, data di creazione dell'account, conferma dell'email |
-| **Accesso con codice via email** | Il codice di accesso, salvato solo in forma cifrata non reversibile (hash) |
-| **Accesso con Google o Apple** (dove il pulsante è disponibile e solo se scegli di usarlo) | Identificativo del tuo account presso il provider, email, nome, immagine del profilo se presente e il token di accesso firmato dal provider. Il nome serve solo a proporti un nickname, che puoi cambiare. L'immagine viene salvata ma non è usata né mostrata nell'app |
+| **Accesso con codice via email** | Il codice di accesso, salvato solo in forma cifrata non reversibile (hash). Per i limiti ai tentativi, quando sono stati chiesti codici e sbagliati codici per un indirizzo, registrati con un'impronta cifrata dell'email e non con l'email |
+| **Accesso con Google o Apple** (dove il pulsante è disponibile e solo se scegli di usarlo) | Identificativo del tuo account presso il provider, email e nome, letti dal token di accesso firmato dal provider. Il nome serve solo a proporti un nickname, che puoi cambiare. Non salviamo né il token né l'immagine del profilo |
 | **Sessioni** | Token di sessione, indirizzo IP, tipo di browser e dispositivo (user agent), date di creazione e di scadenza |
 | **Spese** | Importo, valuta, data, descrizione, categoria, chi ha pagato, quota di ogni partecipante, eventuale gruppo, chi ha creato la spesa e quando. Per ogni modifica: chi l'ha fatta, quando, e i valori prima e dopo. Della descrizione registriamo solo che è cambiata, non il testo precedente |
 | **Gruppi** | Nome del gruppo, membri, data di ingresso, link d'invito usato per entrare (del link salviamo solo un'impronta cifrata, non il link stesso) |
@@ -103,6 +103,7 @@ Questi trasferimenti avvengono sulla base del Data Privacy Framework UE-USA, dov
 |---|---|
 | Account, spese, gruppi, rimborsi, categorie, notifiche, persone bloccate | Finché l'account esiste, salvo che tu o un altro partecipante li eliminiate prima |
 | Codice di accesso | Valido 10 minuti, poi rimosso alla pulizia automatica successiva |
+| Tentativi di accesso (codici chiesti e sbagliati) | 24 ore |
 | Sessione | Scade 30 giorni dopo l'ultimo utilizzo e viene rimossa quando esci dall'app. Una sessione scaduta su un dispositivo non più usato può restare archiviata, con il relativo IP e user agent, fino alla cancellazione dell'account |
 | Dati del collegamento con Google o Apple | Finché l'account esiste |
 | Iscrizione di un dispositivo alle notifiche push | Finché non le disattivi o esci dall'app su quel dispositivo, oppure finché il servizio del browser non ci dice che non è più valida |
@@ -110,7 +111,7 @@ Questi trasferimenti avvengono sulla base del Data Privacy Framework UE-USA, dov
 | Registri di invio delle email | Per il periodo previsto da Brevo |
 | Copie di sicurezza del database | Le copie che facciamo noi vengono cancellate entro 30 giorni e non contengono le sessioni né i codici di accesso. Il fornitore del database conserva inoltre una breve cronologia tecnica |
 
-**Se cancelli il tuo account dal Profilo** eliminiamo o rendiamo anonimi i tuoi dati subito (entro 30 giorni se lo chiedi via email): email, nickname, sessioni, collegamenti con Google o Apple, spese solo tue, categorie personalizzate, notifiche, iscrizioni alle notifiche push, persone bloccate e note dei rimborsi che hai scritto. Esci anche da tutti i gruppi, e i link d'invito che hai creato smettono di funzionare. Per un periodo limitato i dati possono restare solo nelle copie di sicurezza e nei registri tecnici indicati nella tabella qui sopra.
+**Se cancelli il tuo account dal Profilo** eliminiamo o rendiamo anonimi i tuoi dati subito (entro 30 giorni se lo chiedi via email): email, nickname, sessioni, collegamenti con Google o Apple, spese solo tue, categorie personalizzate, notifiche, iscrizioni alle notifiche push, persone bloccate, tentativi di accesso recenti e note dei rimborsi che hai scritto. Esci anche da tutti i gruppi, e i link d'invito che hai creato smettono di funzionare. Per un periodo limitato i dati possono restare solo nelle copie di sicurezza e nei registri tecnici indicati nella tabella qui sopra.
 
 Le spese e i rimborsi condivisi con altri servono a calcolare i loro saldi, quindi restano: il tuo nome viene sostituito da un'indicazione anonima ("Utente eliminato"), anche se hai saldi ancora aperti. Le spese condivise perdono le categorie personalizzate che avevi creato. Il testo che hai scritto in una spesa condivisa resta visibile agli altri partecipanti, ma puoi modificarlo prima di cancellare l'account.
 
@@ -124,6 +125,7 @@ Split non usa cookie di profilazione né cookie propri per il funzionamento dell
 | `split.lang` (localStorage) | Lingua che hai scelto | Finché non cancelli i dati del browser |
 | `split.monthStartDay` (localStorage) | Giorno di inizio del tuo mese di spesa | Finché non cancelli i dati del browser |
 | `split.inviteToken` (sessionStorage) | Link d'invito in corso di utilizzo | Fino alla chiusura della scheda |
+| `split.deviceTokens` (localStorage) | Per ogni email con cui sei entrato da questo dispositivo, un codice che lo dice al server: così chi prova a bloccare il tuo accesso da fuori non blocca te | Finché non cancelli i dati del browser o l'account; il server lo accetta per un anno, e l'app lo rinnova mentre la usi |
 | `split.pushOwner` (localStorage) | Identificativo dell'account che ha attivato le notifiche push su questo browser | Fino alla disattivazione delle notifiche o all'uscita dall'app |
 
 Se attivi le notifiche push, il browser conserva anche l'iscrizione al suo servizio di consegna; si cancella quando le disattivi o esci dall'app.

@@ -35,6 +35,10 @@ jobs:
       # Le action sono fissate a un commit (SHA), non a un tag: un tag si puo'
       # spostare, un commit no. Il commento dice la versione.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Il token del job non resta in .git/config: nessun passo dopo il
+          # checkout (script di npm compresi) lo puo' leggere.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -74,6 +78,10 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-secret-0123456789-abcdefghijklmnopqrstuvwxyz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Il token del job non resta in .git/config: nessun passo dopo il
+          # checkout (script di npm compresi) lo puo' leggere.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}

@@ -5,6 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { catchError, filter, forkJoin, of, take } from 'rxjs';
 
 import { AppUpdateService } from './services/app-update.service';
+import { DeviceTrustService } from './services/device-trust.service';
 import { LanguageService } from './services/language.service';
 import { PushService } from './services/push.service';
 
@@ -24,6 +25,8 @@ export class AppComponent {
     inject(AppUpdateService).init();
     // Push: segue login/logout e apre la pagina giusta al tocco su una notifica.
     inject(PushService).init();
+    // Token di questo dispositivo per il login (limiti di tentativi a parte).
+    inject(DeviceTrustService).init();
     this.hideBootSplashWhenReady();
   }
 

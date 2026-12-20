@@ -21,6 +21,9 @@ const ERROR_KEYS: Record<string, string> = {
   INVALID_OTP: 'login.invalid-code',
   OTP_EXPIRED: 'login.code-expired',
   TOO_MANY_ATTEMPTS: 'login.too-many-attempts',
+  // Limiti per email del backend (auth/login-limit.ts), con status 429.
+  TOO_MANY_CODES: 'login.too-many-codes',
+  LOGIN_LOCKED: 'login.login-locked',
   SIGN_UP_DISABLED: 'login.social-no-account',
 };
 
@@ -183,10 +186,12 @@ export class Login {
 
   private errorKey(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
-      if (err.status === 429) {
-        return 'login.rate-limited';
-      }
       const body = err.error as { code?: string; message?: string } | null;
+      if (err.status === 429) {
+        return body?.code === 'TOO_MANY_CODES' || body?.code === 'LOGIN_LOCKED'
+          ? ERROR_KEYS[body.code]
+          : 'login.rate-limited';
+      }
       if (body?.code === 'OAUTH_LINK_ERROR' && body.message === NOT_LINKED_MESSAGE) {
         return 'login.social-not-linked';
       }

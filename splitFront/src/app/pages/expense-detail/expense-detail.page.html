@@ -82,7 +82,7 @@
     </ion-list-header>
     <ion-list lines="none" class="participants">
       <!-- Toccando un altro partecipante si puo' bloccarlo. -->
-      @for (contribution of expense.expenseContributions; track contribution.id) {
+      @for (contribution of expense.expenseContributions; track contribution.user.publicId) {
         <ion-item
           [button]="canAct(contribution.user)"
           [detail]="false"

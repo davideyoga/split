@@ -33,6 +33,8 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 
 
 ## 4. Rete di sicurezza operativa
+- Limiti per email del login ([login-limit.ts](splitBack/src/app/auth/login-limit.ts), 2026-12-17): 5 codici l'ora e 20 codici sbagliati in 24 ore per email, numeri scelti da Claude e da rivedere con l'utente. Il prezzo: chi conosce un'email ne puo' sospendere il login fino a 24 ore (le sessioni aperte restano). La sospensione si vede nel log di Render ("Login sospeso per 24 ore"). Dal 2026-12-19 tocca solo i dispositivi sconosciuti: chi e' gia' entrato da un dispositivo ha contatori propri ([device-token.ts](splitBack/src/app/auth/device-token.ts)).
+- Header di sicurezza del sito statico: l'API li manda da sola ([security-headers.ts](splitBack/src/app/security-headers.ts)), il sito su Render no. Da aggiungere nel pannello di Render (Headers) una `Content-Security-Policy` che permetta gli script di Google (`accounts.google.com`) e Apple (`appleid.cdn-apple.com`) per il login social e l'URL dell'API in `connect-src`, piu' `frame-ancestors 'none'`. Va provata sulla build di produzione prima di pubblicarla: una CSP sbagliata blocca l'app.
 - Notifiche push su iPhone: su Android funzionano (provato il 2026-12-07), su iOS no. Da capire dove si blocca: stato dell'interruttore nel Profilo, eventuale `Push non consegnata (403)` nel log di Render (`VAPID_SUBJECT` non accettato da Apple), permessi in Impostazioni → Notifiche.
 - Nessun monitoraggio degli errori in produzione: un invio fallito del codice di login (`MailService`, non atteso) o il DB irraggiungibile (`PrismaService` ingoia l'errore di `$connect()`) si vedono solo nel log di Render.
 
@@ -61,9 +63,9 @@ La registrazione esiste gia' (codice via email, Google, Apple, collegamento per 
 - Notifiche, limiti dell'alpha:
   - nessuna notifica si cancella mai (se ne mostrano le ultime 50): serve una pulizia di quelle vecchie;
   - il numero sulla campanella non si aggiorna da solo mentre l'app resta aperta sulla stessa pagina, se le push sono spente (con le push accese si aggiorna all'arrivo di una push);
-  - mancano le notifiche per la rinomina di un gruppo e per un rimborso eliminato;
+  - manca la notifica per la rinomina di un gruppo (quella per un rimborso eliminato c'e' dal 2026-12-17, `SETTLEMENT_DELETED`);
   - un invio push fallito (rete, servizio giu') non si ritenta: la push e' persa, la campanella resta. Un retry vorrebbe una colonna di tentativi.
-- Rate limit in memoria: quello della ricerca utenti (`search-rate-limit.guard.ts`), quello del login (Better Auth) e quelli di tutte le rotte (`splitBack/src/app/rate-limit/`, vedi CLAUDE.md, "API limits") si azzerano a ogni riavvio e valgono per un solo processo. Se l'API gira su piu' istanze, spostarli su storage condiviso.
+- Rate limit in memoria: quello della ricerca utenti (`search-rate-limit.guard.ts`), quello per IP del login (Better Auth), quelli di tutte le rotte (`splitBack/src/app/rate-limit/`, vedi CLAUDE.md, "API limits") e quello dei token di sessione non validi (`auth/failed-session-limit.ts`) si azzerano a ogni riavvio e valgono per un solo processo. Se l'API gira su piu' istanze, spostarli su storage condiviso. (I limiti per email del login stanno invece nel DB, tabella `LoginAttempt`.)
 - Saldi completi di gruppo: il calcolo esiste gia' (`computeGroupDebts` e `simplifyDebts` in `splitFront/src/app/utils/simplify.ts`), ma si vede solo nell'anteprima di Smart split. Il segmento Saldi del gruppo resta me-centrico (`expense-balances`): manca una vista permanente di "chi deve a chi" fra tutti i membri, e va deciso se mostrare i debiti diretti o quelli semplificati.
 - Aggiungere valuta.
 - Categorizzazione per-utente delle spese condivise: oggi la categoria e' della spesa, quindi su una spesa di gruppo tutti i partecipanti vedono quella scelta da chi l'ha creata. In una V3.x si potrebbe permettere a ogni partecipante di categorizzare la spesa a modo suo per le proprie statistiche (servirebbe una tabella tipo `ExpenseCategoryPerUser`). L'analisi e' stata tolta dal repo, si legge con `git show 9433411^:doc/funzionalita_In_Corso/categorie_spese` (decisione 2).
